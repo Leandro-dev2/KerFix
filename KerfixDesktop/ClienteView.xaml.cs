@@ -20,6 +20,7 @@ namespace KerfixDesktop
         
 
         private readonly ClienteApiService _clienteApiService;
+        private readonly RegistroApiService _registroApiService;
         private ObservableCollection<ClienteDemo> clientes = new();
         private ICollectionView vistaClientes;
         private string filtroActual = "Todos";
@@ -32,6 +33,7 @@ namespace KerfixDesktop
             };
 
             _clienteApiService = new ClienteApiService(_httpClient);
+            _registroApiService = new RegistroApiService(_httpClient);
 
             InitializeComponent();
             Loaded += ClientesView_Loaded;
@@ -68,23 +70,71 @@ namespace KerfixDesktop
 
         public async Task RecargarClientesAsync()
         {
+            // Obtener clientes y registros reales desde la API
             var clientesApi = await _clienteApiService.ObtenerClientesAsync();
+            var registrosApi = await _registroApiService.ObtenerRegistrosAsync();
+
+            // Agrupar los registros según el ID del cliente
+            var registrosPorCliente = registrosApi
+                .GroupBy(r => r.IdCliente)
+                .ToDictionary(
+                    grupo => grupo.Key,
+                    grupo => grupo.ToList()
+                );
+
+            // Recordar el cliente seleccionado
+            int? idSeleccionado =
+                (TablaClientes.SelectedItem as ClienteDemo)?.Id;
 
             clientes.Clear();
 
             foreach (var cliente in clientesApi)
             {
+                // Obtener los registros correspondientes al cliente
+                var registrosCliente = registrosPorCliente.TryGetValue(
+                    cliente.Id,
+                    out var encontrados)
+                        ? encontrados
+                        : new List<Registro>();
+
+                // Convertir registros de API a registros de interfaz
+                var historial = registrosCliente
+                    .Select(registro => new RegistroClienteDemo
+                    {
+                        Fecha = registro.FechaRecepcion,
+
+                        Equipo = $"{registro.Tipo} - {registro.Marca} {registro.Modelo}".Trim(),
+
+                        Estado = registro.Estado
+                    })
+                    .OrderByDescending(r => r.Fecha)
+                    .ToList();
+
                 clientes.Add(new ClienteDemo
                 {
                     Id = cliente.Id,
                     Nombre = cliente.Nombre,
                     Telefono = cliente.Telefono,
-                    Atenciones = 0,
-                    Registros = new()
+
+                    // Número real de recepciones del cliente
+                    Atenciones = registrosCliente.Count,
+
+                    // Historial real de recepciones
+                    Registros = historial
                 });
             }
 
+            // Actualizar filtros y estadísticas
             vistaClientes.Refresh();
+            ActualizarEstadisticas();
+
+            // Restaurar selección cuando sea posible
+            TablaClientes.SelectedItem = clientes
+                .FirstOrDefault(c => c.Id == idSeleccionado)
+                ?? vistaClientes.Cast<ClienteDemo>().FirstOrDefault();
+
+            ActualizarDetalle(
+                TablaClientes.SelectedItem as ClienteDemo);
         }
 
 
@@ -173,15 +223,21 @@ namespace KerfixDesktop
         private void ActualizarVista()
         {
             vistaClientes.Refresh();
+
             ActualizarCantidadMostrada();
 
-            if (TablaClientes.SelectedItem == null)
-            {
-                ClienteDemo? primero = vistaClientes
-                    .Cast<ClienteDemo>()
-                    .FirstOrDefault();
+            var visibles = vistaClientes
+                .Cast<ClienteDemo>()
+                .ToList();
 
-                TablaClientes.SelectedItem = primero;
+            var seleccionado =
+                TablaClientes.SelectedItem as ClienteDemo;
+
+            if (seleccionado == null ||
+                !visibles.Contains(seleccionado))
+            {
+                TablaClientes.SelectedItem =
+                    visibles.FirstOrDefault();
             }
 
             ActualizarDetalle(

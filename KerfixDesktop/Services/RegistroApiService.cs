@@ -31,6 +31,39 @@ namespace KerfixDesktop.Services
                 ?? throw new InvalidOperationException(
                     "La API no devolvió el registro creado.");
         }
-    }
 
+        public async Task<List<Registro>> ObtenerRegistrosAsync()
+        {
+            return await _httpClient
+                .GetFromJsonAsync<List<Registro>>("api/registros")
+                ?? new List<Registro>();
+        }
+
+        public async Task<Registro> ActualizarRegistroAsync(
+    int id,
+    Registro registro)
+        {
+            var respuesta = await _httpClient.PutAsJsonAsync(
+                $"api/registros/{id}",
+                registro);
+
+            respuesta.EnsureSuccessStatusCode();
+
+            return await respuesta.Content.ReadFromJsonAsync<Registro>()
+                ?? throw new InvalidOperationException(
+                    "La API no devolvió el registro actualizado.");
+        }
+    
+
+        public async Task EliminarRegistroAsync(int id)
+        {
+            var respuesta = await _httpClient.DeleteAsync(
+                $"api/registros/{id}"
+            );
+
+            respuesta.EnsureSuccessStatusCode();
+        }
+
+    } 
 }
+

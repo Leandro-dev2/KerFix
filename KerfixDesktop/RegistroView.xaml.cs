@@ -7,149 +7,34 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Net.Http;
+using KerfixDesktop.Models;
+using KerfixDesktop.Services;
 
 namespace KerfixDesktop
 {
     public partial class RegistroView : UserControl
     {
+        private readonly HttpClient _httpClient;
+        private readonly RegistroApiService _registroApiService;
+        private readonly ClienteApiService _clienteApiService;
         private ObservableCollection<RegistroDemo> registros = new();
         private ICollectionView vistaRegistros;
         private string filtroActual = "Todos";
 
+
         public RegistroView()
         {
             InitializeComponent();
-
-            // REGISTROS DE PRUEBA
-            registros.Add(new RegistroDemo
+            _httpClient = new HttpClient
             {
-                Id = 1,
-                Cliente = "Minera del Norte Ltda.",
-                Telefono = "+56 9 7123 9876",
-                FechaRecepcion = new DateTime(2026, 11, 12),
-                Tipo = "Notebook",
-                Marca = "Dell",
-                Modelo = "Latitude 5420",
-                Serie = "ABC123",
-                DiagnosticoCliente = "El equipo no enciende",
-                Estado = "En revisión",
-                Actualizaciones = new()
-                {
-                    new ActualizacionRegistroDemo
-                    {
-                        Fecha = new DateTime(2026, 11, 12, 16, 24, 0),
-                        Descripcion = "Registro creado."
-                    },
-                    new ActualizacionRegistroDemo
-                    {
-                        Fecha = new DateTime(2026, 11, 12, 16, 45, 0),
-                        Descripcion = "Diagnóstico inicial realizado."
-                    },
-                    new ActualizacionRegistroDemo
-                    {
-                        Fecha = new DateTime(2026, 11, 12, 17, 10, 0),
-                        Descripcion = "Estado actualizado a En revisión."
-                    }
-                }
-            });
+                BaseAddress = new Uri("https://localhost:7184/")
+            };
 
-            registros.Add(new RegistroDemo
-            {
-                Id = 2,
-                Cliente = "Constructora Andes SpA",
-                Telefono = "+56 9 8765 4321",
-                FechaRecepcion = new DateTime(2026, 11, 11),
-                Tipo = "PC Escritorio",
-                Marca = "HP",
-                Modelo = "ProDesk 400 G9",
-                Serie = "HP40022",
-                DiagnosticoCliente = "Lento / bajo rendimiento",
-                Estado = "Pendiente"
-            });
+            _registroApiService = new RegistroApiService(_httpClient);
+            _clienteApiService = new ClienteApiService(_httpClient);
 
-            registros.Add(new RegistroDemo
-            {
-                Id = 3,
-                Cliente = "Servicios Industriales S.A.",
-                Telefono = "+56 9 9988 7766",
-                FechaRecepcion = new DateTime(2026, 11, 10),
-                Tipo = "All-in-One",
-                Marca = "Lenovo",
-                Modelo = "ThinkCentre M90a",
-                Serie = "LEN9041",
-                DiagnosticoCliente = "Se reinicia solo",
-                Estado = "En revisión"
-            });
-
-            registros.Add(new RegistroDemo
-            {
-                Id = 4,
-                Cliente = "AgroEquipos Chile",
-                Telefono = "+56 9 6677 5544",
-                FechaRecepcion = new DateTime(2026, 11, 9),
-                Tipo = "Impresora",
-                Marca = "Epson",
-                Modelo = "L3250",
-                Serie = "EPS32501",
-                DiagnosticoCliente = "Error de impresión",
-                Estado = "En revisión"
-            });
-
-            registros.Add(new RegistroDemo
-            {
-                Id = 5,
-                Cliente = "Transporte Rivera",
-                Telefono = "+56 9 4433 2211",
-                FechaRecepcion = new DateTime(2026, 11, 8),
-                Tipo = "Notebook",
-                Marca = "Acer",
-                Modelo = "Aspire 5",
-                Serie = "ACR5009",
-                DiagnosticoCliente = "Pantalla con líneas",
-                Estado = "Pendiente"
-            });
-
-            registros.Add(new RegistroDemo
-            {
-                Id = 6,
-                Cliente = "Minera del Norte Ltda.",
-                Telefono = "+56 9 7123 9876",
-                FechaRecepcion = new DateTime(2026, 11, 7),
-                Tipo = "PC Escritorio",
-                Marca = "HP",
-                Modelo = "EliteDesk 800 G6",
-                Serie = "HPEL800",
-                DiagnosticoCliente = "No reconoce red",
-                Estado = "Completado"
-            });
-
-            registros.Add(new RegistroDemo
-            {
-                Id = 7,
-                Cliente = "Constructora Andes SpA",
-                Telefono = "+56 9 8765 4321",
-                FechaRecepcion = new DateTime(2026, 11, 6),
-                Tipo = "Monitor",
-                Marca = "LG",
-                Modelo = "24MK600M",
-                Serie = "LG24600",
-                DiagnosticoCliente = "Sin señal",
-                Estado = "Completado"
-            });
-
-            registros.Add(new RegistroDemo
-            {
-                Id = 8,
-                Cliente = "Servicios Industriales S.A.",
-                Telefono = "+56 9 9988 7766",
-                FechaRecepcion = new DateTime(2026, 11, 5),
-                Tipo = "Notebook",
-                Marca = "HP",
-                Modelo = "ProBook 440 G9",
-                Serie = "HP440G9",
-                DiagnosticoCliente = "Batería no carga",
-                Estado = "En revisión"
-            });
+            
 
             // CONECTAR DATOS A LA TABLA
             vistaRegistros = CollectionViewSource
@@ -159,10 +44,67 @@ namespace KerfixDesktop
 
             TablaRegistros.ItemsSource = vistaRegistros;
 
+            Loaded += RegistroView_Loaded;
             ActualizarEstadisticas();
 
-            // Seleccionar el primer registro
-            TablaRegistros.SelectedItem = registros[0];
+
+            
+        }
+
+        private async void RegistroView_Loaded(
+    object sender,
+    RoutedEventArgs e)
+        {
+            try
+            {
+                await RecargarRegistrosAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al cargar los registros:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        public async Task RecargarRegistrosAsync()
+        {
+            var registrosApi =
+                await _registroApiService.ObtenerRegistrosAsync();
+
+            var clientesApi =
+                await _clienteApiService.ObtenerClientesAsync();
+
+            var clientesPorId = clientesApi.ToDictionary(c => c.Id);
+
+            registros.Clear();
+
+            foreach (var registro in registrosApi)
+            {
+                clientesPorId.TryGetValue(
+                    registro.IdCliente,
+                    out var cliente);
+
+                registros.Add(new RegistroDemo
+                {
+                    Id = registro.Id,
+                    Cliente = cliente?.Nombre ?? "Cliente no encontrado",
+                    Telefono = cliente?.Telefono ?? "",
+                    FechaRecepcion = registro.FechaRecepcion,
+                    Tipo = registro.Tipo,
+                    Marca = registro.Marca ?? "",
+                    Modelo = registro.Modelo ?? "",
+                    Serie = registro.Serie,
+                    DiagnosticoCliente = registro.DiagnosticoCliente,
+                    Estado = registro.Estado,
+                    Actualizaciones = new()
+                });
+            }
+
+            ActualizarEstadisticas();
+            ActualizarVista();
         }
 
         // ========================================
@@ -367,26 +309,65 @@ namespace KerfixDesktop
         // ELIMINAR REGISTRO
         // ========================================
 
-        private void EliminarRegistro_Click(
-            object sender, RoutedEventArgs e)
+        private async void EliminarRegistro_Click(
+    object sender,
+    RoutedEventArgs e)
         {
-            if (sender is Button boton &&
-                boton.Tag is RegistroDemo registro)
+            if (sender is not Button boton ||
+                boton.Tag is not RegistroDemo registro)
             {
-                var respuesta = MessageBox.Show(
-                    $"¿Eliminar el registro R-{registro.Id:0000}?",
-                    "Confirmar eliminación",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
+                return;
+            }
 
-                if (respuesta == MessageBoxResult.Yes)
-                {
-                    // Solo elimina el registro de prueba
-                    registros.Remove(registro);
+            var confirmacion = MessageBox.Show(
+                $"¿Deseas eliminar el registro N.º {registro.Id}?\n\n" +
+                $"Cliente: {registro.Cliente}\n" +
+                $"Equipo: {registro.Tipo} {registro.Marca} {registro.Modelo}\n\n" +
+                "Esta acción no se puede deshacer.",
+                "Confirmar eliminación",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning
+            );
 
-                    ActualizarEstadisticas();
-                    ActualizarVista();
-                }
+            if (confirmacion != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                boton.IsEnabled = false;
+
+                await _registroApiService.EliminarRegistroAsync(registro.Id);
+
+                await RecargarRegistrosAsync();
+
+                MessageBox.Show(
+                    "Registro eliminado correctamente.",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
+            }
+            catch (HttpRequestException ex)
+            {
+                MessageBox.Show(
+                    $"Error al eliminar el registro:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error inesperado:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error
+                );
+            }
+            finally
+            {
+                boton.IsEnabled = true;
             }
         }
     }

@@ -249,11 +249,12 @@
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
-                            <TextBlock Text="12"
-                                       FontSize="32"
-                                       FontWeight="Bold"
-                                       Foreground="#172334"
-                                       Margin="0,8,0,8"/>
+                            <TextBlock x:Name="TxtInicioPendientes"
+                                    Text="0"
+                                    FontSize="32"
+                                    FontWeight="Bold"
+                                    Foreground="#172334"
+                                    Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#F59E0B"
@@ -273,11 +274,12 @@
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
-                            <TextBlock Text="7"
-                                       FontSize="32"
-                                       FontWeight="Bold"
-                                       Foreground="#172334"
-                                       Margin="0,8,0,8"/>
+                            <TextBlock x:Name="TxtInicioEnReparacion"
+                                        Text="0"
+                                        FontSize="32"
+                                        FontWeight="Bold"
+                                        Foreground="#172334"
+                                        Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#1477D4"
@@ -297,11 +299,12 @@
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
-                            <TextBlock Text="45"
-                                       FontSize="32"
-                                       FontWeight="Bold"
-                                       Foreground="#172334"
-                                       Margin="0,8,0,8"/>
+                            <TextBlock x:Name="TxtInicioFinalizados"
+                                        Text="0"
+                                        FontSize="32"
+                                        FontWeight="Bold"
+                                        Foreground="#172334"
+                                        Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#16A34A"
