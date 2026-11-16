@@ -1,41 +1,50 @@
 ﻿
 using System;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Net.Http;
 using KerfixDesktop.Models;
 using KerfixDesktop.Services;
-using System.Linq;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace KerfixDesktop
 {
     public partial class MainWindow : Window
     {
         private readonly HttpClient _httpClient;
+
         private readonly RegistroApiService _registroApiService;
         private readonly ClienteApiService _clienteApiService;
+        private readonly InventarioApiService _inventarioApiService;
 
         private readonly Brush colorSeleccionado =
             new SolidColorBrush(Color.FromRgb(40, 103, 189));
 
-
-        
+        private bool _guardandoRepuesto = false;
+        private bool _guardandoRegistro = false;
 
         public MainWindow()
         {
-            
             InitializeComponent();
+
             _httpClient = new HttpClient
             {
                 BaseAddress = new Uri("https://localhost:7184/")
             };
 
-            _registroApiService = new RegistroApiService(_httpClient);
-            _clienteApiService = new ClienteApiService(_httpClient);
+            _registroApiService =
+                new RegistroApiService(_httpClient);
+
+            _clienteApiService =
+                new ClienteApiService(_httpClient);
+
+            _inventarioApiService =
+                new InventarioApiService(_httpClient);
+
             Loaded += MainWindow_Loaded;
+
             // ========================================
             // INVENTARIO
             // ========================================
@@ -55,31 +64,74 @@ namespace KerfixDesktop
                 MostrarInventario();
             };
 
-            PanelFormularioRepuesto.Guardado += (s, datos) =>
+            PanelFormularioRepuesto.Guardado += async (s, datos) =>
             {
-                if (datos.EsEdicion)
-                {
-                    PanelInventario.ActualizarRepuestoLocal(datos);
+                if (_guardandoRepuesto)
+                    return;
 
-                    MessageBox.Show(
-                        "Cambios aplicados a los datos de prueba.\n" +
-                        "La actualización en la API está pendiente.",
-                        "KerFix Manager",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
+                _guardandoRepuesto = true;
+
+                try
+                {
+                    var repuesto = new InventarioRepuestoDto
+                    {
+                        Id = datos.Id ?? 0,
+                        TipoRepuesto = datos.TipoRepuesto,
+                        Especificacion = datos.Especificacion,
+                        Capacidad = datos.Capacidad,
+                        Cantidad = datos.Cantidad,
+                        Precio = datos.Precio
+                    };
+
+                    if (datos.EsEdicion)
+                    {
+                        if (!datos.Id.HasValue)
+                        {
+                            MessageBox.Show(
+                                "No se encontró el ID del repuesto.",
+                                "KerFix Manager",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+                            return;
+                        }
+
+                        await _inventarioApiService
+                            .ActualizarRepuestoAsync(
+                                datos.Id.Value,
+                                repuesto);
+
+                        MessageBox.Show(
+                            "Repuesto actualizado correctamente.",
+                            "KerFix Manager",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        await _inventarioApiService
+                            .CrearRepuestoAsync(repuesto);
+
+                        MessageBox.Show(
+                            "Repuesto guardado correctamente.",
+                            "KerFix Manager",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
 
                     MostrarInventario();
                 }
-                else
+                catch (Exception ex)
                 {
                     MessageBox.Show(
-                        "Formulario validado correctamente.\n" +
-                        "El guardado en la base de datos está pendiente.",
+                        $"Error al guardar el repuesto:\n{ex.Message}",
                         "KerFix Manager",
                         MessageBoxButton.OK,
-                        MessageBoxImage.Information);
+                        MessageBoxImage.Error);
                 }
-                
+                finally
+                {
+                    _guardandoRepuesto = false;
+                }
             };
 
             // ========================================
@@ -98,11 +150,26 @@ namespace KerfixDesktop
 
             PanelNuevoRegistro.Guardado += async (s, datos) =>
             {
+                if (_guardandoRegistro)
+                    return;
+
+                _guardandoRegistro = true;
+
                 try
                 {
+                    if (string.IsNullOrWhiteSpace(datos.Tipo) ||
+                        string.IsNullOrWhiteSpace(datos.Diagnostico))
+                    {
+                        MessageBox.Show(
+                            "Completa los datos del equipo y el diagnóstico.",
+                            "KerFix Manager",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                        return;
+                    }
+
                     int idCliente;
 
-                    // 1. Crear cliente o utilizar uno existente
                     if (datos.ClienteNuevo)
                     {
                         var nuevoCliente = new Cliente
@@ -112,7 +179,8 @@ namespace KerfixDesktop
                         };
 
                         var clienteCreado =
-                            await _clienteApiService.CrearClienteAsync(nuevoCliente);
+                            await _clienteApiService
+                                .CrearClienteAsync(nuevoCliente);
 
                         idCliente = clienteCreado.Id;
                     }
@@ -120,26 +188,14 @@ namespace KerfixDesktop
                     {
                         if (datos.IdCliente is not int idExistente)
                         {
-                            MessageBox.Show("Selecciona un cliente válido.");
+                            MessageBox.Show(
+                                "Selecciona un cliente válido.");
                             return;
                         }
 
                         idCliente = idExistente;
                     }
 
-                    // 2. Por ahora, registrar solamente equipos nuevos
-                    if (!datos.EquipoNuevo)
-                    {
-                        MessageBox.Show(
-                            "Todavía debemos conectar los equipos existentes.",
-                            "KerFix Manager",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information);
-
-                        return;
-                    }
-
-                    // 3. Crear el registro de recepción
                     var registro = new Registro
                     {
                         IdCliente = idCliente,
@@ -147,45 +203,44 @@ namespace KerfixDesktop
                         Marca = datos.Marca,
                         Modelo = datos.Modelo,
                         Serie = datos.Serie,
-                        DiagnosticoCliente = datos.Diagnostico
+                        DiagnosticoCliente = datos.Diagnostico,
+                        Estado = datos.Estado
                     };
 
                     var registroCreado =
-                        await _registroApiService.CrearRegistroAsync(registro);
+                        await _registroApiService
+                            .CrearRegistroAsync(registro);
 
                     MessageBox.Show(
-                        $"Registro N° {registroCreado.Id} creado correctamente.",
+                        $"Registro N.º {registroCreado.Id} creado correctamente.",
                         "KerFix Manager",
                         MessageBoxButton.OK,
-                        MessageBoxImage.Information
-                    );
+                        MessageBoxImage.Information);
 
-                    // 4. Regresar al listado
                     MostrarRegistros();
-                }
-                catch (HttpRequestException ex)
-                {
-                    MessageBox.Show(
-                        $"Error al guardar los datos:\n\n{ex.Message}",
-                        "KerFix Manager",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error
-                    );
                 }
                 catch (Exception ex)
                 {
                     MessageBox.Show(
-                        $"Ocurrió un error inesperado:\n\n{ex.Message}",
+                        $"Error al guardar el registro:\n{ex.Message}",
                         "KerFix Manager",
                         MessageBoxButton.OK,
-                        MessageBoxImage.Error
-                    );
+                        MessageBoxImage.Error);
+                }
+                finally
+                {
+                    _guardandoRegistro = false;
                 }
             };
         }
 
+        // ========================================
+        // CARGA INICIAL
+        // ========================================
+
         private async void MainWindow_Loaded(
-    object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             try
             {
@@ -194,57 +249,79 @@ namespace KerfixDesktop
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"Error al cargar el historial inicial:\n{ex.Message}",
+                    $"Error al cargar el panel principal:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
         }
 
+        // ========================================
+        // PANEL PRINCIPAL
+        // ========================================
+
         private async Task CargarHistorialInicioAsync()
         {
-            // Consultar datos reales desde la API
-            var registros = await _registroApiService.ObtenerRegistrosAsync();
-            var clientes = await _clienteApiService.ObtenerClientesAsync();
+            var registros =
+                await _registroApiService.ObtenerRegistrosAsync();
 
-            // Relacionar clientes por su ID
-            var clientesPorId = clientes.ToDictionary(c => c.Id);
+            var clientes =
+                await _clienteApiService.ObtenerClientesAsync();
 
-            // Obtener los registros más recientes
+            var inventario =
+                await _inventarioApiService.ObtenerRepuestosAsync();
+
+            var clientesPorId =
+                clientes.ToDictionary(c => c.Id);
+
             var historial = registros
                 .OrderByDescending(r => r.FechaRecepcion)
                 .Take(10)
                 .Select(r =>
                 {
-                    clientesPorId.TryGetValue(r.IdCliente, out var cliente);
+                    clientesPorId.TryGetValue(
+                        r.IdCliente,
+                        out var cliente);
+
+                    string estadoVisible =
+                        r.Estado == "En revision"
+                            ? "En revisión"
+                            : r.Estado;
 
                     return new RegistroInicio
                     {
                         Id = r.Id,
-                        Cliente = cliente?.Nombre ?? "Cliente no encontrado",
-                        Equipo = $"{r.Tipo} - {r.Marca} {r.Modelo}".Trim(),
+                        Cliente = cliente?.Nombre
+                            ?? "Cliente no encontrado",
+                        Equipo =
+                            $"{r.Tipo} - {r.Marca} {r.Modelo}".Trim(),
                         Servicio = r.DiagnosticoCliente,
-                        Estado = r.Estado,
-                        Fecha = r.FechaRecepcion.ToLocalTime()
+                        Estado = estadoVisible,
+                        Fecha = r.FechaRecepcion
+                            .ToLocalTime()
                             .ToString("dd/MM/yyyy HH:mm")
                     };
                 })
                 .ToList();
 
-            // Mostrar historial
             TablaRegistros.ItemsSource = historial;
 
-            // Actualizar estadísticas
             TxtInicioPendientes.Text = registros
                 .Count(r => r.Estado == "Pendiente")
                 .ToString();
 
             TxtInicioEnReparacion.Text = registros
-                .Count(r => r.Estado == "En revisión")
+                .Count(r =>
+                    r.Estado == "En revision" ||
+                    r.Estado == "En revisión")
                 .ToString();
 
             TxtInicioFinalizados.Text = registros
                 .Count(r => r.Estado == "Completado")
+                .ToString();
+
+            TxtInicioRepuestos.Text = inventario
+                .Sum(r => r.Cantidad)
                 .ToString();
         }
 
@@ -310,12 +387,12 @@ namespace KerfixDesktop
         // ========================================
 
         private async void Inicio_Click(
-    object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             OcultarPaneles();
 
             PanelInicio.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Inicio");
 
             try
@@ -337,12 +414,12 @@ namespace KerfixDesktop
         // ========================================
 
         private async void Clientes_Click(
-    object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             OcultarPaneles();
 
             PanelClientes.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Clientes");
 
             try
@@ -364,7 +441,8 @@ namespace KerfixDesktop
         // ========================================
 
         private void Registros_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             MostrarRegistros();
         }
@@ -374,7 +452,6 @@ namespace KerfixDesktop
             OcultarPaneles();
 
             PanelRegistros.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Registros");
 
             try
@@ -391,7 +468,6 @@ namespace KerfixDesktop
             }
         }
 
-        // NUEVO REGISTRO
         private void AbrirNuevoRegistro()
         {
             PanelNuevoRegistro.PrepararNuevo();
@@ -402,9 +478,9 @@ namespace KerfixDesktop
             SeleccionarMenu("Registros");
         }
 
-        // NUEVO REGISTRO DESDE INICIO
         private void NuevoRegistroInicio_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             AbrirNuevoRegistro();
         }
@@ -413,14 +489,28 @@ namespace KerfixDesktop
         // DESPACHOS
         // ========================================
 
-        private void Despachos_Click(
-            object sender, RoutedEventArgs e)
+        private async void Despachos_Click(
+            object sender,
+            RoutedEventArgs e)
         {
             OcultarPaneles();
 
             PanelDespachos.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Despachos");
+
+            // ACTUALIZAR SIEMPRE DESDE POSTGRESQL
+            try
+            {
+                await PanelDespachos.RecargarDespachosAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"No se pudieron cargar los despachos:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
         // ========================================
@@ -428,33 +518,46 @@ namespace KerfixDesktop
         // ========================================
 
         private void Inventario_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             MostrarInventario();
         }
 
-        private void MostrarInventario()
+        private async void MostrarInventario()
         {
             OcultarPaneles();
+
             PanelInventario.Visibility = Visibility.Visible;
             SeleccionarMenu("Inventario");
+
+            try
+            {
+                await PanelInventario.RecargarInventarioAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"No se pudo actualizar el inventario:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
-        // NUEVO REPUESTO
         private void AbrirNuevoRepuesto()
         {
             PanelFormularioRepuesto.PrepararNuevo();
             MostrarFormularioRepuesto();
         }
 
-        // NUEVO REPUESTO DESDE INICIO
         private void IngresarInventario_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             AbrirNuevoRepuesto();
         }
 
-        // EDITAR REPUESTO
         private void AbrirEditarRepuesto(Repuesto repuesto)
         {
             PanelFormularioRepuesto.PrepararEdicion(repuesto);
@@ -466,7 +569,6 @@ namespace KerfixDesktop
             OcultarPaneles();
 
             PanelFormularioRepuesto.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Inventario");
         }
 
@@ -475,12 +577,12 @@ namespace KerfixDesktop
         // ========================================
 
         private async void Servicios_Click(
-     object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             OcultarPaneles();
 
             PanelServicios.Visibility = Visibility.Visible;
-
             SeleccionarMenu("Servicios");
 
             try
@@ -498,18 +600,20 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // EVENTO ANTERIOR
+        // COMPATIBILIDAD
         // ========================================
 
         private void Button_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
-            // Conservado por compatibilidad.
         }
     }
+
     public class RegistroInicio
     {
         public int Id { get; set; }
+
         public string Cliente { get; set; } = "";
         public string Equipo { get; set; } = "";
         public string Servicio { get; set; } = "";

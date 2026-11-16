@@ -1,11 +1,11 @@
 ﻿
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
-using System.Net.Http;
 using KerfixDesktop.Services;
-using System.Linq;
 
 namespace KerfixDesktop
 {
@@ -13,10 +13,15 @@ namespace KerfixDesktop
     {
         private readonly HttpClient _httpClient;
         private readonly ClienteApiService _clienteApiService;
+        private readonly RegistroApiService _registroApiService;
+
         public event EventHandler? Cancelado;
         public event EventHandler<NuevoRegistroDatos>? Guardado;
 
         private readonly List<ClienteRegistroPrueba> clientes = new();
+
+        private int _versionCargaEquipos = 0;
+        private bool _cargandoClientes = false;
 
         public NuevoRegistroView()
         {
@@ -26,20 +31,36 @@ namespace KerfixDesktop
             {
                 BaseAddress = new Uri("https://localhost:7184/")
             };
-            _clienteApiService = new ClienteApiService(_httpClient);
+
+            _clienteApiService =
+                new ClienteApiService(_httpClient);
+
+            _registroApiService =
+                new RegistroApiService(_httpClient);
 
             PrepararNuevo();
 
             Loaded += NuevoRegistroView_Loaded;
-        
         }
 
-        private async void NuevoRegistroView_Loaded(object sender, RoutedEventArgs e)
+        // ========================================
+        // CARGAR CLIENTES
+        // ========================================
+
+        private async void NuevoRegistroView_Loaded(
+            object sender,
+            RoutedEventArgs e)
         {
-            // Cargar datos de prueba
             try
             {
-                var clientesApi = await _clienteApiService.ObtenerClientesAsync();
+                _cargandoClientes = true;
+
+                int? clienteSeleccionado =
+                    (CmbClienteExistente.SelectedItem
+                        as ClienteRegistroPrueba)?.Id;
+
+                var clientesApi =
+                    await _clienteApiService.ObtenerClientesAsync();
 
                 clientes.Clear();
 
@@ -50,33 +71,165 @@ namespace KerfixDesktop
                         Id = cliente.Id,
                         Nombre = cliente.Nombre,
                         Telefono = cliente.Telefono,
-                        Equipos = new List<EquipoRegistroPrueba>() // Aquí puedes agregar equipos si los tienes
+                        Equipos = new List<EquipoRegistroPrueba>()
                     });
                 }
 
                 CmbClienteExistente.ItemsSource = null;
                 CmbClienteExistente.ItemsSource = clientes;
-            }
 
-            catch (HttpRequestException ex)
+                _cargandoClientes = false;
+
+                if (clienteSeleccionado.HasValue)
+                {
+                    var cliente = clientes.FirstOrDefault(c =>
+                        c.Id == clienteSeleccionado.Value);
+
+                    CmbClienteExistente.SelectedItem = cliente;
+                }
+                else if (RbClienteExistenteSeleccionado())
+                {
+                    CmbClienteExistente.SelectedIndex =
+                        clientes.Count > 0 ? 0 : -1;
+                }
+
+                if (CmbClienteExistente.SelectedItem
+                    is ClienteRegistroPrueba seleccionado)
+                {
+                    await CargarEquiposClienteAsync(seleccionado);
+                }
+            }
+            catch (Exception ex)
             {
                 MessageBox.Show(
-                    "Error al obtener los clientes desde la API:\n" +
-                    ex.Message,
+                    $"Error al cargar clientes:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                _cargandoClientes = false;
+            }
+        }
+
+        private bool RbClienteExistenteSeleccionado()
+        {
+            return RbNuevoCliente.IsChecked != true;
+        }
+
+        // ========================================
+        // CARGAR EQUIPOS DESDE LA API
+        // ========================================
+
+        private async System.Threading.Tasks.Task
+            CargarEquiposClienteAsync(
+                ClienteRegistroPrueba cliente)
+        {
+            int versionActual = ++_versionCargaEquipos;
+
+            try
+            {
+                CmbEquipoExistente.ItemsSource = null;
+                TxtTelefonoExistente.Text =
+                    "Teléfono: " + cliente.Telefono;
+
+                var registrosApi =
+                    await _registroApiService.ObtenerRegistrosAsync();
+
+                // Ignorar una carga anterior si se cambió de cliente
+                if (versionActual != _versionCargaEquipos)
+                    return;
+
+                if (CmbClienteExistente.SelectedItem
+                    is not ClienteRegistroPrueba actual ||
+                    actual.Id != cliente.Id)
+                {
+                    return;
+                }
+
+                // Obtener registros del cliente seleccionado
+                var registrosCliente = registrosApi
+                    .Where(r => r.IdCliente == cliente.Id)
+                    .OrderByDescending(r => r.FechaRecepcion)
+                    .ToList();
+
+                // Agrupar equipos para no repetirlos
+                var equipos = registrosCliente
+                    .GroupBy(r => new
+                    {
+                        Tipo = (r.Tipo ?? "")
+                            .Trim().ToLowerInvariant(),
+
+                        Marca = (r.Marca ?? "")
+                            .Trim().ToLowerInvariant(),
+
+                        Modelo = (r.Modelo ?? "")
+                            .Trim().ToLowerInvariant(),
+
+                        Serie = (r.Serie ?? "")
+                            .Trim().ToLowerInvariant()
+                    })
+                    .Select(g => g.First())
+                    .Select(r => new EquipoRegistroPrueba
+                    {
+                        Id = r.Id,
+                        Tipo = r.Tipo ?? "",
+                        Marca = r.Marca ?? "",
+                        Modelo = r.Modelo ?? "",
+                        Serie = r.Serie ?? "",
+                        EsNuevo = false
+                    })
+                    .ToList();
+
+                cliente.Equipos = equipos;
+
+                // Añadir alternativa para ingresar otro equipo
+                var opciones =
+                    new List<EquipoRegistroPrueba>(equipos);
+
+                opciones.Add(new EquipoRegistroPrueba
+                {
+                    EsNuevo = true
+                });
+
+                CmbEquipoExistente.ItemsSource = opciones;
+
+                // Seleccionar equipo existente si hay uno
+                // De lo contrario seleccionar equipo nuevo
+                if (equipos.Count > 0)
+                {
+                    CmbEquipoExistente.SelectedIndex = 0;
+                }
+                else
+                {
+                    CmbEquipoExistente.SelectedItem =
+                        opciones.Last();
+                }
+
+                ActualizarPaneles();
+            }
+            catch (Exception ex)
+            {
+                if (versionActual != _versionCargaEquipos)
+                    return;
+
+                MessageBox.Show(
+                    $"No se pudieron obtener los equipos:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
         }
 
-        
-
         // ========================================
-        // REINICIAR FORMULARIO
+        // PREPARAR NUEVO REGISTRO
         // ========================================
 
         public void PrepararNuevo()
         {
+            _versionCargaEquipos++;
+
             RbNuevoCliente.IsChecked = true;
             RbPendiente.IsChecked = true;
 
@@ -87,6 +240,7 @@ namespace KerfixDesktop
             CmbEquipoExistente.ItemsSource = null;
 
             CmbTipoEquipo.SelectedIndex = -1;
+
             TxtMarca.Clear();
             TxtModelo.Clear();
             TxtSerie.Clear();
@@ -102,19 +256,35 @@ namespace KerfixDesktop
         // ========================================
 
         private void ModoCliente_Checked(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
-            // Puede ejecutarse durante InitializeComponent
             if (PanelNuevoCliente == null ||
                 PanelClienteExistente == null ||
                 PanelEquipoNuevo == null)
+            {
                 return;
+            }
 
             ActualizarPaneles();
+
+            if (RbNuevoCliente.IsChecked != true &&
+                CmbClienteExistente.SelectedItem == null &&
+                clientes.Count > 0)
+            {
+                CmbClienteExistente.SelectedIndex = 0;
+            }
         }
 
         private void ActualizarPaneles()
         {
+            if (PanelNuevoCliente == null ||
+                PanelClienteExistente == null ||
+                PanelEquipoNuevo == null)
+            {
+                return;
+            }
+
             bool nuevoCliente =
                 RbNuevoCliente.IsChecked == true;
 
@@ -128,8 +298,6 @@ namespace KerfixDesktop
                     ? Visibility.Collapsed
                     : Visibility.Visible;
 
-            // Si es cliente nuevo, siempre es equipo nuevo.
-            // Si es existente, depende del desplegable.
             bool equipoNuevo = nuevoCliente ||
                 (CmbEquipoExistente.SelectedItem
                     is EquipoRegistroPrueba equipo &&
@@ -142,15 +310,21 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // CLIENTE EXISTENTE SELECCIONADO
+        // CLIENTE SELECCIONADO
         // ========================================
 
-        private void ClienteExistente_SelectionChanged(
-            object sender, SelectionChangedEventArgs e)
+        private async void ClienteExistente_SelectionChanged(
+            object sender,
+            SelectionChangedEventArgs e)
         {
             if (CmbEquipoExistente == null ||
-                TxtTelefonoExistente == null)
+                TxtTelefonoExistente == null ||
+                _cargandoClientes)
+            {
                 return;
+            }
+
+            _versionCargaEquipos++;
 
             CmbEquipoExistente.ItemsSource = null;
             TxtTelefonoExistente.Text = "";
@@ -158,21 +332,7 @@ namespace KerfixDesktop
             if (CmbClienteExistente.SelectedItem
                 is ClienteRegistroPrueba cliente)
             {
-                TxtTelefonoExistente.Text =
-                    "Teléfono: " + cliente.Telefono;
-
-                var equipos = new List<EquipoRegistroPrueba>(
-                    cliente.Equipos);
-
-                // Siempre al final del listado
-                equipos.Add(new EquipoRegistroPrueba
-                {
-                    EsNuevo = true,
-                    Descripcion = "＋ Equipo nuevo"
-                });
-
-                CmbEquipoExistente.ItemsSource = equipos;
-                CmbEquipoExistente.SelectedItem = equipos.Last();
+                await CargarEquiposClienteAsync(cliente);
             }
 
             ActualizarPaneles();
@@ -183,7 +343,8 @@ namespace KerfixDesktop
         // ========================================
 
         private void EquipoExistente_SelectionChanged(
-            object sender, SelectionChangedEventArgs e)
+            object sender,
+            SelectionChangedEventArgs e)
         {
             if (PanelEquipoNuevo == null)
                 return;
@@ -196,7 +357,8 @@ namespace KerfixDesktop
         // ========================================
 
         private void Cancelar_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             Cancelado?.Invoke(this, EventArgs.Empty);
         }
@@ -206,7 +368,8 @@ namespace KerfixDesktop
         // ========================================
 
         private void Guardar_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             bool nuevoCliente =
                 RbNuevoCliente.IsChecked == true;
@@ -214,18 +377,17 @@ namespace KerfixDesktop
             var datos = new NuevoRegistroDatos
             {
                 ClienteNuevo = nuevoCliente,
+
                 Estado = RbRevisar.IsChecked == true
                     ? "En revisión"
                     : "Pendiente"
             };
 
+            // CLIENTE NUEVO
             if (nuevoCliente)
             {
-                datos.Nombre =
-                    TxtNombreNuevo.Text.Trim();
-
-                datos.Telefono =
-                    TxtTelefonoNuevo.Text.Trim();
+                datos.Nombre = TxtNombreNuevo.Text.Trim();
+                datos.Telefono = TxtTelefonoNuevo.Text.Trim();
 
                 if (string.IsNullOrWhiteSpace(datos.Nombre))
                 {
@@ -243,6 +405,7 @@ namespace KerfixDesktop
             }
             else
             {
+                // CLIENTE EXISTENTE
                 if (CmbClienteExistente.SelectedItem
                     is not ClienteRegistroPrueba cliente)
                 {
@@ -263,16 +426,18 @@ namespace KerfixDesktop
 
                 datos.EquipoNuevo = equipo.EsNuevo;
 
+                // RECUPERAR DATOS DE EQUIPO EXISTENTE
                 if (!equipo.EsNuevo)
                 {
                     datos.IdEquipo = equipo.Id;
                     datos.Tipo = equipo.Tipo;
                     datos.Marca = equipo.Marca;
                     datos.Modelo = equipo.Modelo;
+                    datos.Serie = equipo.Serie;
                 }
             }
 
-            // Datos de un equipo nuevo
+            // EQUIPO NUEVO
             if (datos.EquipoNuevo)
             {
                 if (CmbTipoEquipo.SelectedItem
@@ -302,8 +467,8 @@ namespace KerfixDesktop
                 }
             }
 
-            datos.Diagnostico =
-                TxtDiagnostico.Text.Trim();
+            // DIAGNÓSTICO
+            datos.Diagnostico = TxtDiagnostico.Text.Trim();
 
             if (string.IsNullOrWhiteSpace(datos.Diagnostico))
             {
@@ -311,7 +476,6 @@ namespace KerfixDesktop
                 return;
             }
 
-            // Entrega los datos para la futura API
             Guardado?.Invoke(this, datos);
         }
 
@@ -326,7 +490,7 @@ namespace KerfixDesktop
     }
 
     // ========================================
-    // DATOS PARA LA FUTURA API
+    // DATOS DEL REGISTRO
     // ========================================
 
     public class NuevoRegistroDatos : EventArgs
@@ -344,17 +508,19 @@ namespace KerfixDesktop
         public string Marca { get; set; } = "";
         public string Modelo { get; set; } = "";
         public string Serie { get; set; } = "";
+
         public string Diagnostico { get; set; } = "";
         public string Estado { get; set; } = "Pendiente";
     }
 
     // ========================================
-    // MODELOS PARA DATOS DE PRUEBA
+    // CLIENTES
     // ========================================
 
     public class ClienteRegistroPrueba
     {
         public int Id { get; set; }
+
         public string Nombre { get; set; } = "";
         public string Telefono { get; set; } = "";
 
@@ -362,12 +528,18 @@ namespace KerfixDesktop
             = new();
     }
 
+    // ========================================
+    // EQUIPOS
+    // ========================================
+
     public class EquipoRegistroPrueba
     {
         public int Id { get; set; }
+
         public string Tipo { get; set; } = "";
         public string Marca { get; set; } = "";
         public string Modelo { get; set; } = "";
+        public string Serie { get; set; } = "";
 
         public bool EsNuevo { get; set; }
 
@@ -378,7 +550,13 @@ namespace KerfixDesktop
                 if (EsNuevo)
                     return "＋ Equipo nuevo";
 
-                return $"{Tipo} - {Marca} {Modelo}";
+                string nombre =
+                    $"{Tipo} - {Marca} {Modelo}".Trim();
+
+                if (!string.IsNullOrWhiteSpace(Serie))
+                    nombre += $" | S/N: {Serie}";
+
+                return nombre;
             }
             set { }
         }

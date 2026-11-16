@@ -3,19 +3,25 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using KerfixDesktop.Services;
 
 namespace KerfixDesktop
 {
     public partial class InventarioView : UserControl
     {
-        private ObservableCollection<Repuesto> repuestos = new();
+        private readonly HttpClient _httpClient;
+        private readonly InventarioApiService _inventarioApiService;
+
+        private readonly ObservableCollection<Repuesto> repuestos = new();
         private ICollectionView vistaRepuestos;
+
         private string categoriaActual = "Todo";
 
-        // Eventos para abrir los formularios
         public event EventHandler? SolicitarNuevoRepuesto;
         public event Action<Repuesto>? SolicitarEditarRepuesto;
 
@@ -23,61 +29,13 @@ namespace KerfixDesktop
         {
             InitializeComponent();
 
-            // DATOS TEMPORALES
-            repuestos.Add(new Repuesto
+            _httpClient = new HttpClient
             {
-                Id = 1,
-                TipoRepuesto = "Memoria RAM",
-                Especificacion = "DDR4",
-                Capacidad = "8 GB",
-                Categoria = "RAM",
-                Cantidad = 5,
-                Precio = 18000
-            });
+                BaseAddress = new Uri("https://localhost:7184/")
+            };
 
-            repuestos.Add(new Repuesto
-            {
-                Id = 2,
-                TipoRepuesto = "Disco sólido",
-                Especificacion = "SSD SATA",
-                Capacidad = "480 GB",
-                Categoria = "Almacenamiento",
-                Cantidad = 3,
-                Precio = 32000
-            });
-
-            repuestos.Add(new Repuesto
-            {
-                Id = 3,
-                TipoRepuesto = "Disco duro",
-                Especificacion = "HDD",
-                Capacidad = "1 TB",
-                Categoria = "Almacenamiento",
-                Cantidad = 2,
-                Precio = 28000
-            });
-
-            repuestos.Add(new Repuesto
-            {
-                Id = 4,
-                TipoRepuesto = "Placa Wi-Fi",
-                Especificacion = "PCIe",
-                Capacidad = "-",
-                Categoria = "Placa",
-                Cantidad = 4,
-                Precio = 15000
-            });
-
-            repuestos.Add(new Repuesto
-            {
-                Id = 5,
-                TipoRepuesto = "Cable HDMI",
-                Especificacion = "v2.0",
-                Capacidad = "1.8 m",
-                Categoria = "Vario",
-                Cantidad = 10,
-                Precio = 4000
-            });
+            _inventarioApiService =
+                new InventarioApiService(_httpClient);
 
             vistaRepuestos = CollectionViewSource
                 .GetDefaultView(repuestos);
@@ -85,29 +43,111 @@ namespace KerfixDesktop
             vistaRepuestos.Filter = FiltrarRepuesto;
             TablaInventario.ItemsSource = vistaRepuestos;
 
+            Loaded += InventarioView_Loaded;
+
             ActualizarTotal();
         }
 
-        // CONTADOR
-        private void ActualizarTotal()
+        // CARGAR INVENTARIO DESDE API
+        private async void InventarioView_Loaded(
+            object sender, RoutedEventArgs e)
         {
-            TxtTotalRepuestos.Text = repuestos.Count.ToString();
+            try
+            {
+                await RecargarInventarioAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al cargar el inventario:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
-        // COMPATIBILIDAD CON LOS FILTROS ANTERIORES
-        private string NormalizarTipo(string tipo)
+        public async Task RecargarInventarioAsync()
         {
-            return tipo.Trim().ToLowerInvariant() switch
+            var datos =
+                await _inventarioApiService.ObtenerRepuestosAsync();
+
+            repuestos.Clear();
+
+            foreach (var item in datos.OrderBy(r => r.Id))
+            {
+                repuestos.Add(new Repuesto
+                {
+                    Id = item.Id,
+                    TipoRepuesto = item.TipoRepuesto ?? "",
+                    Especificacion = item.Especificacion ?? "",
+                    Capacidad = item.Capacidad ?? "",
+                    Cantidad = item.Cantidad,
+                    Precio = item.Precio,
+                    Categoria = ObtenerCategoria(
+                        item.TipoRepuesto ?? "")
+                });
+            }
+
+            vistaRepuestos.Refresh();
+            ActualizarTotal();
+        }
+
+        // NORMALIZAR CATEGORÍAS
+        private static string NormalizarTipo(string? tipo)
+        {
+            string valor = (tipo ?? "")
+                .Trim()
+                .ToLowerInvariant();
+
+            return valor switch
             {
                 "ram" => "RAM",
-                "placas" => "Placa",
-                "placa" => "Placa",
-                "diverso" => "Vario",
-                "vario" => "Vario",
+                "memoria ram" => "RAM",
+                "memoria" => "RAM",
+
                 "almacenamiento" => "Almacenamiento",
+                "disco sólido" => "Almacenamiento",
+                "disco solido" => "Almacenamiento",
+                "disco duro" => "Almacenamiento",
+                "ssd" => "Almacenamiento",
+                "hdd" => "Almacenamiento",
+                "nvme" => "Almacenamiento",
+
+                "placa" => "Placa",
+                "placas" => "Placa",
+                "placa wi-fi" => "Placa",
+                "placa wifi" => "Placa",
+                "placa madre" => "Placa",
+
+                "diverso" => "Vario",
+                "varios" => "Vario",
+                "vario" => "Vario",
                 "todo" => "Todo",
-                _ => tipo
+
+                _ => tipo ?? "Vario"
             };
+        }
+
+        private static string ObtenerCategoria(string tipo)
+        {
+            string categoria = NormalizarTipo(tipo);
+
+            if (categoria == "RAM" ||
+                categoria == "Almacenamiento" ||
+                categoria == "Placa")
+            {
+                return categoria;
+            }
+
+            return "Vario";
+        }
+
+        // CONTADOR: SUMA DE TODAS LAS UNIDADES
+        private void ActualizarTotal()
+        {
+            TxtTotalRepuestos.Text = repuestos
+                .Sum(r => r.Cantidad)
+                .ToString();
         }
 
         // FILTROS
@@ -116,7 +156,7 @@ namespace KerfixDesktop
             if (objeto is not Repuesto repuesto)
                 return false;
 
-            string busqueda = TxtBuscar.Text.Trim();
+            string busqueda = TxtBuscar?.Text.Trim() ?? "";
 
             bool coincideCategoria =
                 categoriaActual == "Todo" ||
@@ -125,6 +165,7 @@ namespace KerfixDesktop
 
             bool coincideBusqueda =
                 string.IsNullOrWhiteSpace(busqueda) ||
+                repuesto.Id.ToString().Contains(busqueda) ||
                 repuesto.TipoRepuesto.Contains(
                     busqueda,
                     StringComparison.OrdinalIgnoreCase) ||
@@ -138,14 +179,12 @@ namespace KerfixDesktop
             return coincideCategoria && coincideBusqueda;
         }
 
-        // BUSCADOR
         private void TxtBuscar_TextChanged(
             object sender, TextChangedEventArgs e)
         {
             vistaRepuestos?.Refresh();
         }
 
-        // ABRIR FILTROS
         private void BtnFiltrar_Click(
             object sender, RoutedEventArgs e)
         {
@@ -158,7 +197,6 @@ namespace KerfixDesktop
             }
         }
 
-        // SELECCIONAR FILTRO
         private void Filtro_Click(
             object sender, RoutedEventArgs e)
         {
@@ -174,14 +212,12 @@ namespace KerfixDesktop
             }
         }
 
-        // PESTAÑA REPUESTOS
+        // PESTAÑAS
         private void BtnRepuestos_Click(
             object sender, RoutedEventArgs e)
         {
-            // Ya estamos en Repuestos.
         }
 
-        // PESTAÑA VENTAS
         private void BtnVentas_Click(
             object sender, RoutedEventArgs e)
         {
@@ -196,7 +232,8 @@ namespace KerfixDesktop
         private void NuevoRepuesto_Click(
             object sender, RoutedEventArgs e)
         {
-            SolicitarNuevoRepuesto?.Invoke(this, EventArgs.Empty);
+            SolicitarNuevoRepuesto?.Invoke(
+                this, EventArgs.Empty);
         }
 
         // EDITAR REPUESTO
@@ -210,54 +247,68 @@ namespace KerfixDesktop
             }
         }
 
-        // ACTUALIZACIÓN LOCAL DE PRUEBA
+        // COMPATIBILIDAD CON CÓDIGO ANTERIOR
         public void ActualizarRepuestoLocal(
             DatosRepuestoEventArgs datos)
         {
-            if (!datos.EsEdicion || !datos.Id.HasValue)
-                return;
-
-            Repuesto? repuesto = repuestos
-                .FirstOrDefault(r => r.Id == datos.Id.Value);
-
-            if (repuesto == null)
-                return;
-
-            // Se modifica el registro existente
-            repuesto.TipoRepuesto = datos.TipoRepuesto;
-            repuesto.Especificacion = datos.Especificacion;
-            repuesto.Capacidad = datos.Capacidad;
-            repuesto.Categoria = datos.TipoRepuesto;
-            repuesto.Cantidad = datos.Cantidad;
-            repuesto.Precio = datos.Precio;
-
-            // Actualizar visualmente la tabla
-            vistaRepuestos.Refresh();
+            // Actualmente se guarda mediante la API.
         }
 
         // ELIMINAR REPUESTO
-        private void EliminarRepuesto_Click(
+        private async void EliminarRepuesto_Click(
             object sender, RoutedEventArgs e)
         {
-            if (sender is Button boton &&
-                boton.Tag is Repuesto repuesto)
+            if (sender is not Button boton ||
+                boton.Tag is not Repuesto repuesto)
             {
-                var respuesta = MessageBox.Show(
-                    "¿Eliminar " + repuesto.TipoRepuesto + "?",
-                    "Confirmar eliminación",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
+                return;
+            }
 
-                if (respuesta == MessageBoxResult.Yes)
-                {
-                    repuestos.Remove(repuesto);
-                    ActualizarTotal();
-                }
+            var confirmacion = MessageBox.Show(
+                $"¿Deseas eliminar el repuesto?\n\n" +
+                $"ID: {repuesto.Id}\n" +
+                $"Tipo: {repuesto.TipoRepuesto}\n" +
+                $"Especificación: {repuesto.Especificacion}\n" +
+                $"Capacidad: {repuesto.Capacidad}\n\n" +
+                "Esta acción no se puede deshacer.",
+                "Confirmar eliminación",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirmacion != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                boton.IsEnabled = false;
+
+                await _inventarioApiService
+                    .EliminarRepuestoAsync(repuesto.Id);
+
+                await RecargarInventarioAsync();
+
+                MessageBox.Show(
+                    "Repuesto eliminado correctamente.",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"No se pudo eliminar el repuesto:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                boton.IsEnabled = true;
             }
         }
     }
 
-    // MODELO TEMPORAL
+    // MODELO DE LA INTERFAZ
     public class Repuesto
     {
         public int Id { get; set; }

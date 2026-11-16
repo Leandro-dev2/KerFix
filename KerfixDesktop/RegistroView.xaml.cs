@@ -4,10 +4,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Net.Http;
+using System.Windows.Media;
 using KerfixDesktop.Models;
 using KerfixDesktop.Services;
 
@@ -18,14 +20,17 @@ namespace KerfixDesktop
         private readonly HttpClient _httpClient;
         private readonly RegistroApiService _registroApiService;
         private readonly ClienteApiService _clienteApiService;
+
         private ObservableCollection<RegistroDemo> registros = new();
         private ICollectionView vistaRegistros;
         private string filtroActual = "Todos";
 
+        private readonly Dictionary<int, Registro> registrosPorId = new();
 
         public RegistroView()
         {
             InitializeComponent();
+
             _httpClient = new HttpClient
             {
                 BaseAddress = new Uri("https://localhost:7184/")
@@ -34,26 +39,23 @@ namespace KerfixDesktop
             _registroApiService = new RegistroApiService(_httpClient);
             _clienteApiService = new ClienteApiService(_httpClient);
 
-            
-
-            // CONECTAR DATOS A LA TABLA
             vistaRegistros = CollectionViewSource
                 .GetDefaultView(registros);
 
             vistaRegistros.Filter = FiltrarRegistro;
-
             TablaRegistros.ItemsSource = vistaRegistros;
 
             Loaded += RegistroView_Loaded;
             ActualizarEstadisticas();
-
-
-            
         }
 
+        // ========================================
+        // CARGAR REGISTROS
+        // ========================================
+
         private async void RegistroView_Loaded(
-    object sender,
-    RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             try
             {
@@ -80,9 +82,12 @@ namespace KerfixDesktop
             var clientesPorId = clientesApi.ToDictionary(c => c.Id);
 
             registros.Clear();
+            registrosPorId.Clear();
 
             foreach (var registro in registrosApi)
             {
+                registrosPorId[registro.Id] = registro;
+
                 clientesPorId.TryGetValue(
                     registro.IdCliente,
                     out var cliente);
@@ -98,7 +103,7 @@ namespace KerfixDesktop
                     Modelo = registro.Modelo ?? "",
                     Serie = registro.Serie,
                     DiagnosticoCliente = registro.DiagnosticoCliente,
-                    Estado = registro.Estado,
+                    Estado = EstadoVisible(registro.Estado),
                     Actualizaciones = new()
                 });
             }
@@ -108,21 +113,41 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // ESTADÍSTICAS
+        // NORMALIZAR ESTADO PARA LA INTERFAZ
         // ========================================
 
+        private static string EstadoVisible(string? estado)
+        {
+            return string.Equals(
+                estado?.Trim(),
+                "En revision",
+                StringComparison.OrdinalIgnoreCase)
+                ? "En revisión"
+                : estado?.Trim() ?? "";
+        }
+
+        // ========================================
+        // ESTADÍSTICAS
+        // ========================================
 
         private void ActualizarEstadisticas()
         {
             TxtPendientes.Text = registros.Count(r =>
-                r.Estado == "Pendiente").ToString();
+                string.Equals(
+                    EstadoVisible(r.Estado),
+                    "Pendiente",
+                    StringComparison.OrdinalIgnoreCase)
+            ).ToString();
 
             TxtEnReparacion.Text = registros.Count(r =>
-                r.Estado == "En revisión").ToString();
+                string.Equals(
+                    EstadoVisible(r.Estado),
+                    "En revisión",
+                    StringComparison.OrdinalIgnoreCase)
+            ).ToString();
 
             ActualizarCantidadMostrada();
         }
-
 
         private void ActualizarCantidadMostrada()
         {
@@ -161,13 +186,17 @@ namespace KerfixDesktop
 
             bool coincideEstado =
                 filtroActual == "Todos" ||
-                registro.Estado == filtroActual;
+                string.Equals(
+                    EstadoVisible(registro.Estado),
+                    EstadoVisible(filtroActual),
+                    StringComparison.OrdinalIgnoreCase);
 
             return coincideBusqueda && coincideEstado;
         }
 
         private void TxtBuscarRegistro_TextChanged(
-            object sender, TextChangedEventArgs e)
+            object sender,
+            TextChangedEventArgs e)
         {
             if (vistaRegistros == null)
                 return;
@@ -176,7 +205,8 @@ namespace KerfixDesktop
         }
 
         private void BtnFiltrarRegistro_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (BtnFiltrarRegistro.ContextMenu != null)
             {
@@ -188,7 +218,8 @@ namespace KerfixDesktop
         }
 
         private void FiltroRegistro_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (sender is MenuItem opcion)
             {
@@ -278,11 +309,11 @@ namespace KerfixDesktop
         // NUEVO REGISTRO
         // ========================================
 
-
         public event EventHandler? SolicitarNuevoRegistro;
 
         private void NuevoRegistro_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             SolicitarNuevoRegistro?.Invoke(this, EventArgs.Empty);
         }
@@ -292,17 +323,212 @@ namespace KerfixDesktop
         // ========================================
 
         private void EditarRegistro_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
-            if (sender is Button boton &&
-                boton.Tag is RegistroDemo registro)
+            if (sender is not Button boton ||
+                boton.Tag is not RegistroDemo seleccionado ||
+                !registrosPorId.TryGetValue(
+                    seleccionado.Id, out var original))
             {
-                MessageBox.Show(
-                    "Editar registro R-" + registro.Id.ToString("0000"),
-                    "KerFix Manager",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                return;
             }
+
+            var ventana = new Window
+            {
+                Title = $"Editar registro R-{original.Id:0000}",
+                Width = 480,
+                Height = 620,
+                MinWidth = 420,
+                MinHeight = 500,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.CanResize,
+                Background = Brushes.White,
+                Owner = Window.GetWindow(this)
+            };
+
+            var contenido = new StackPanel
+            {
+                Margin = new Thickness(22)
+            };
+
+            void AgregarTitulo(string titulo)
+            {
+                contenido.Children.Add(new TextBlock
+                {
+                    Text = titulo,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(0, 10, 0, 5),
+                    Foreground = Brushes.DarkSlateGray
+                });
+            }
+
+            TextBox AgregarCampo(
+                string titulo,
+                string valor,
+                bool multilinea = false)
+            {
+                AgregarTitulo(titulo);
+
+                var campo = new TextBox
+                {
+                    Text = valor,
+                    Padding = new Thickness(8),
+                    MinHeight = multilinea ? 85 : 34,
+                    TextWrapping = multilinea
+                        ? TextWrapping.Wrap
+                        : TextWrapping.NoWrap,
+                    AcceptsReturn = multilinea,
+                    VerticalScrollBarVisibility = multilinea
+                        ? ScrollBarVisibility.Auto
+                        : ScrollBarVisibility.Disabled
+                };
+
+                contenido.Children.Add(campo);
+                return campo;
+            }
+
+            contenido.Children.Add(new TextBlock
+            {
+                Text = $"Cliente: {seleccionado.Cliente}  |  " +
+                       $"Fecha: {original.FechaRecepcion:dd/MM/yyyy}",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Brushes.Gray
+            });
+
+            var tipo = AgregarCampo(
+                "Tipo de equipo", original.Tipo ?? "");
+
+            var marca = AgregarCampo(
+                "Marca", original.Marca ?? "");
+
+            var modelo = AgregarCampo(
+                "Modelo", original.Modelo ?? "");
+
+            var serie = AgregarCampo(
+                "Número de serie", original.Serie ?? "");
+
+            var diagnostico = AgregarCampo(
+                "Diagnóstico del cliente",
+                original.DiagnosticoCliente ?? "",
+                true);
+
+            AgregarTitulo("Estado");
+
+            var estado = new ComboBox
+            {
+                MinHeight = 34
+            };
+
+            estado.Items.Add("Pendiente");
+            estado.Items.Add("En revisión");
+            estado.Items.Add("Completado");
+
+            estado.SelectedItem = EstadoVisible(original.Estado);
+
+            if (estado.SelectedIndex < 0)
+                estado.SelectedIndex = 0;
+
+            contenido.Children.Add(estado);
+
+            var acciones = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 20, 0, 0)
+            };
+
+            var cancelar = new Button
+            {
+                Content = "Cancelar",
+                Width = 95,
+                Height = 36,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+
+            cancelar.Click += (s, ev) => ventana.Close();
+
+            var guardar = new Button
+            {
+                Content = "Guardar cambios",
+                Width = 140,
+                Height = 36,
+                Background = new SolidColorBrush(
+                    Color.FromRgb(8, 102, 204)),
+                Foreground = Brushes.White
+            };
+
+            guardar.Click += async (s, ev) =>
+            {
+                if (string.IsNullOrWhiteSpace(tipo.Text) ||
+                    string.IsNullOrWhiteSpace(diagnostico.Text))
+                {
+                    MessageBox.Show(
+                        "Completa el tipo de equipo y el diagnóstico.",
+                        "KerFix Manager",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                guardar.IsEnabled = false;
+
+                try
+                {
+                    var actualizado = new Registro
+                    {
+                        Id = original.Id,
+                        IdCliente = original.IdCliente,
+                        FechaRecepcion = original.FechaRecepcion,
+                        Tipo = tipo.Text.Trim(),
+                        Marca = marca.Text.Trim(),
+                        Modelo = modelo.Text.Trim(),
+                        Serie = serie.Text.Trim(),
+                        DiagnosticoCliente = diagnostico.Text.Trim(),
+                        Estado = estado.SelectedItem?.ToString()
+                            ?? original.Estado
+                    };
+
+                    await _registroApiService
+                        .ActualizarRegistroAsync(
+                            original.Id, actualizado);
+
+                    ventana.Close();
+
+                    await RecargarRegistrosAsync();
+
+                    MessageBox.Show(
+                        "Registro actualizado correctamente.",
+                        "KerFix Manager",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"No se pudo actualizar el registro:\n{ex.Message}",
+                        "KerFix Manager",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+                finally
+                {
+                    guardar.IsEnabled = true;
+                }
+            };
+
+            acciones.Children.Add(cancelar);
+            acciones.Children.Add(guardar);
+            contenido.Children.Add(acciones);
+
+            ventana.Content = new ScrollViewer
+            {
+                Content = contenido,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+
+            ventana.ShowDialog();
         }
 
         // ========================================
@@ -310,8 +536,8 @@ namespace KerfixDesktop
         // ========================================
 
         private async void EliminarRegistro_Click(
-    object sender,
-    RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (sender is not Button boton ||
                 boton.Tag is not RegistroDemo registro)
@@ -326,8 +552,7 @@ namespace KerfixDesktop
                 "Esta acción no se puede deshacer.",
                 "Confirmar eliminación",
                 MessageBoxButton.YesNo,
-                MessageBoxImage.Warning
-            );
+                MessageBoxImage.Warning);
 
             if (confirmacion != MessageBoxResult.Yes)
                 return;
@@ -336,7 +561,8 @@ namespace KerfixDesktop
             {
                 boton.IsEnabled = false;
 
-                await _registroApiService.EliminarRegistroAsync(registro.Id);
+                await _registroApiService
+                    .EliminarRegistroAsync(registro.Id);
 
                 await RecargarRegistrosAsync();
 
@@ -344,8 +570,7 @@ namespace KerfixDesktop
                     "Registro eliminado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
-                    MessageBoxImage.Information
-                );
+                    MessageBoxImage.Information);
             }
             catch (HttpRequestException ex)
             {
@@ -353,8 +578,7 @@ namespace KerfixDesktop
                     $"Error al eliminar el registro:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
-                    MessageBoxImage.Error
-                );
+                    MessageBoxImage.Error);
             }
             catch (Exception ex)
             {
@@ -362,8 +586,7 @@ namespace KerfixDesktop
                     $"Error inesperado:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
-                    MessageBoxImage.Error
-                );
+                    MessageBoxImage.Error);
             }
             finally
             {
@@ -394,12 +617,16 @@ namespace KerfixDesktop
         public string Estado { get; set; } = "";
 
         public List<ActualizacionRegistroDemo> Actualizaciones
-        { get; set; } = new();
+        {
+            get;
+            set;
+        } = new();
     }
 
     public class ActualizacionRegistroDemo
     {
         public DateTime Fecha { get; set; }
+
         public string Descripcion { get; set; } = "";
     }
 }

@@ -4,76 +4,48 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
+             d:DesignWidth="1100"
+             d:DesignHeight="750"
              Background="#F1F5F9"
-             FontFamily="Segoe UI"
-             d:DesignWidth="1050"
-             d:DesignHeight="700">
-
+             FontFamily="Segoe UI">
 
     <UserControl.Resources>
 
-        <!-- BOTONES PRINCIPALES -->
-        <Style x:Key="BotonPrincipal" TargetType="Button">
-            <Setter Property="Height" Value="56"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#142443"/>
-            <Setter Property="FontSize" Value="18"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Fondo"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="9"
-                                BorderBrush="#CCD6E5"
-                                BorderThickness="1">
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
-                        </Border>
-
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Fondo"
-                                        Property="Opacity"
-                                        Value="0.85"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- BOTONES AZULES -->
-        <Style x:Key="BotonAzul"
-               TargetType="Button"
-               BasedOn="{StaticResource BotonPrincipal}">
-            <Setter Property="Background" Value="#0866CC"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Height" Value="44"/>
-        </Style>
-
         <!-- TARJETAS -->
-        <Style x:Key="Tarjeta" TargetType="Border">
+        <Style x:Key="TarjetaInventario"
+               TargetType="Border">
             <Setter Property="Background" Value="White"/>
-            <Setter Property="CornerRadius" Value="11"/>
-            <Setter Property="BorderBrush" Value="#DEE5EF"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderBrush" Value="#DCE4F0"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="18"/>
         </Style>
 
+        <!-- BOTONES DE PESTAÑAS -->
+        <Style x:Key="BotonPestana"
+               TargetType="Button">
+            <Setter Property="Height" Value="55"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+
+        <!-- TEXTO DE CELDAS -->
+        <Style x:Key="TextoCeldaInventario"
+               TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="TextTrimming"
+                    Value="CharacterEllipsis"/>
+        </Style>
+
     </UserControl.Resources>
 
-    <!-- CONTENIDO DEL INVENTARIO -->
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled">
 
-        <Grid Margin="28,24"
-              MinWidth="750">
+        <Grid Margin="25,22,25,25">
 
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -83,117 +55,113 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- TITULO -->
+            <!-- ENCABEZADO -->
             <StackPanel Grid.Row="0"
-                        Margin="0,0,0,24">
+                        Margin="0,0,0,22">
 
                 <TextBlock Text="Inventario"
-                           FontSize="30"
+                           FontSize="29"
                            FontWeight="Bold"
-                           Foreground="#142443"/>
+                           Foreground="#122244"/>
 
-                <TextBlock Text="Gestión de repuestos y ventas"
+                <TextBlock Text="Gestión de repuestos y existencias"
                            FontSize="15"
                            Foreground="#64748B"
                            Margin="0,4,0,0"/>
-
             </StackPanel>
 
-            <!-- REPUESTOS Y VENTAS -->
+            <!-- PESTAÑAS -->
             <Grid Grid.Row="1"
-                  Margin="0,0,0,24">
+                  Margin="0,0,0,25">
 
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="20"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <Button x:Name="BtnRepuestos"
-                        Grid.Column="0"
+                <Button Grid.Column="0"
                         Content="▣   Repuestos"
-                        Style="{StaticResource BotonPrincipal}"
+                        Style="{StaticResource BotonPestana}"
                         Background="#0866CC"
                         Foreground="White"
+                        BorderBrush="#0866CC"
                         Click="BtnRepuestos_Click"/>
 
-                <Button x:Name="BtnVentas"
-                        Grid.Column="2"
+                <Button Grid.Column="2"
                         Content="🛒   Ventas"
-                        Style="{StaticResource BotonPrincipal}"
+                        Style="{StaticResource BotonPestana}"
+                        Background="White"
+                        Foreground="#122244"
+                        BorderBrush="#CBD5E1"
                         Click="BtnVentas_Click"/>
-
             </Grid>
 
             <!-- TOTAL DE REPUESTOS -->
             <Border Grid.Row="2"
-                    Background="#E1EDFF"
-                    BorderBrush="#C9DCFA"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    Padding="22"
-                    Margin="0,0,0,24">
+                    Style="{StaticResource TarjetaInventario}"
+                    Background="#E1ECFF"
+                    Margin="0,0,0,25"
+                    Padding="25">
 
                 <StackPanel>
 
                     <TextBlock Text="Total repuestos"
                                FontSize="16"
-                               Foreground="#142443"/>
+                               Foreground="#253650"/>
 
                     <TextBlock x:Name="TxtTotalRepuestos"
                                Text="0"
                                FontSize="36"
                                FontWeight="Bold"
-                               Foreground="#142443"
-                               Margin="0,5,0,0"/>
+                               Foreground="#122244"
+                               Margin="0,8,0,0"/>
 
                 </StackPanel>
-
             </Border>
 
-            <!-- BUSCADOR Y ACCIONES -->
+            <!-- BUSCADOR, FILTRO Y NUEVO REPUESTO -->
             <Grid Grid.Row="3"
-                  Margin="0,0,0,20">
+                  Margin="0,0,0,25">
 
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="145"/>
-                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="15"/>
+                    <ColumnDefinition Width="155"/>
+                    <ColumnDefinition Width="15"/>
                     <ColumnDefinition Width="185"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- BUSCADOR -->
+                <!-- BUSCAR -->
                 <TextBox x:Name="TxtBuscar"
                          Grid.Column="0"
-                         Height="44"
-                         FontSize="14"
+                         Height="45"
                          Padding="12,10"
-                         VerticalContentAlignment="Center"
+                         FontSize="14"
                          BorderBrush="#CBD5E1"
-                         TextChanged="TxtBuscar_TextChanged"
-                         ToolTip="Buscar por nombre, especificación o capacidad"/>
+                         ToolTip="Buscar por repuesto, especificación o capacidad"
+                         TextChanged="TxtBuscar_TextChanged"/>
 
-                <!-- FILTRAR -->
+                <!-- FILTRO -->
                 <Button x:Name="BtnFiltrar"
                         Grid.Column="2"
                         Content="⚲   Filtrar  ▾"
-                        Style="{StaticResource BotonPrincipal}"
-                        Height="44"
-                        FontSize="15"
+                        Height="45"
+                        FontSize="14"
+                        Background="White"
+                        BorderBrush="#CBD5E1"
+                        Cursor="Hand"
                         Click="BtnFiltrar_Click">
 
                     <Button.ContextMenu>
                         <ContextMenu>
 
-                            <MenuItem Header="Todo"
+                            <MenuItem Header="Todos"
                                       Tag="Todo"
                                       Click="Filtro_Click"/>
 
-                            <Separator/>
-
-                            <MenuItem Header="Ram"
-                                      Tag="Ram"
+                            <MenuItem Header="RAM"
+                                      Tag="RAM"
                                       Click="Filtro_Click"/>
 
                             <MenuItem Header="Almacenamiento"
@@ -201,31 +169,36 @@
                                       Click="Filtro_Click"/>
 
                             <MenuItem Header="Placas"
-                                      Tag="Placas"
+                                      Tag="Placa"
                                       Click="Filtro_Click"/>
 
-                            <MenuItem Header="Diverso"
-                                      Tag="Diverso"
+                            <MenuItem Header="Varios"
+                                      Tag="Vario"
                                       Click="Filtro_Click"/>
 
                         </ContextMenu>
                     </Button.ContextMenu>
-
                 </Button>
 
                 <!-- NUEVO REPUESTO -->
                 <Button Grid.Column="4"
-                        Content="+  Nuevo Repuesto"
-                        Style="{StaticResource BotonAzul}"
+                        Content="＋  Nuevo Repuesto"
+                        Height="45"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Background="#0866CC"
+                        Foreground="White"
+                        BorderThickness="0"
+                        Cursor="Hand"
                         Click="NuevoRepuesto_Click"/>
 
             </Grid>
 
-            <!-- TABLA DE REPUESTOS -->
+            <!-- TABLA DE INVENTARIO -->
             <Border Grid.Row="4"
-                    Style="{StaticResource Tarjeta}"
-                    Padding="12"
-                    MinHeight="360">
+                    Style="{StaticResource TarjetaInventario}"
+                    Padding="15"
+                    MinHeight="380">
 
                 <Grid>
 
@@ -240,86 +213,70 @@
                                Text="Mostrando: Todo"
                                FontSize="13"
                                Foreground="#64748B"
-                               Margin="5,2,0,12"/>
+                               Margin="5,0,0,16"/>
 
                     <!-- TABLA -->
                     <DataGrid x:Name="TablaInventario"
                               Grid.Row="1"
-                              HorizontalAlignment="Stretch"
-                              ColumnWidth="*"
                               AutoGenerateColumns="False"
                               CanUserAddRows="False"
                               IsReadOnly="True"
+                              SelectionMode="Single"
+                              SelectionUnit="FullRow"
                               HeadersVisibility="Column"
                               GridLinesVisibility="Horizontal"
                               HorizontalGridLinesBrush="#E2E8F0"
-                              RowHeight="43"
-                              ColumnHeaderHeight="45"
                               AlternatingRowBackground="#F8FAFC"
+                              BorderBrush="#DCE3EC"
+                              BorderThickness="1"
                               Background="White"
-                              BorderBrush="#DEE5EF"
-                              BorderThickness="1">
-
-
-                        <DataGrid.ColumnHeaderStyle>
-                            <Style TargetType="DataGridColumnHeader">
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter Property="FontSize" Value="13"/>
-                                <Setter Property="Padding" Value="10,0"/>
-                                <Setter Property="Background" Value="#F1F5F9"/>
-                                <Setter Property="Foreground" Value="#172334"/>
-                            </Style>
-                        </DataGrid.ColumnHeaderStyle>
-
-                        <DataGrid.CellStyle>
-                            <Style TargetType="DataGridCell">
-                                <Setter Property="Padding" Value="8,0"/>
-                                <Setter Property="VerticalContentAlignment" Value="Center"/>
-                            </Style>
-                        </DataGrid.CellStyle>
+                              RowHeight="45"
+                              ColumnHeaderHeight="45"
+                              MinHeight="300"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto">
 
                         <DataGrid.Columns>
 
                             <!-- ID -->
-                            <DataGridTextColumn
-                                Header="ID"
-                                Binding="{Binding Id}"
-                                Width="70"/>
+                            <DataGridTextColumn Header="ID"
+                                                Binding="{Binding Id}"
+                                                Width="50"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
                             <!-- REPUESTO -->
-                            <DataGridTextColumn
-                                Header="Repuesto"
-                                Binding="{Binding TipoRepuesto}"
-                                Width="2*"/>
+                            <DataGridTextColumn Header="Repuesto"
+                                                Binding="{Binding TipoRepuesto}"
+                                                Width="150"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
-                            <!-- ESPECIFICACION -->
-                            <DataGridTextColumn
-                                Header="Especificación"
-                                Binding="{Binding Especificacion}"
-                                Width="1.5*"/>
+                            <!-- ESPECIFICACIÓN -->
+                            <DataGridTextColumn Header="Especificación"
+                                                Binding="{Binding Especificacion}"
+                                                Width="150"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
                             <!-- CAPACIDAD -->
-                            <DataGridTextColumn
-                                Header="Capacidad"
-                                Binding="{Binding Capacidad}"
-                                Width="*"/>
+                            <DataGridTextColumn Header="Capacidad"
+                                                Binding="{Binding Capacidad}"
+                                                Width="110"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
                             <!-- CANTIDAD -->
-                            <DataGridTextColumn
-                                Header="Cantidad"
-                                Binding="{Binding Cantidad}"
-                                Width="*"/>
+                            <DataGridTextColumn Header="Cantidad"
+                                                Binding="{Binding Cantidad}"
+                                                Width="85"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
                             <!-- PRECIO -->
-                            <DataGridTextColumn
-                                Header="Precio"
-                                Binding="{Binding Precio, StringFormat={}{0:N0} CLP}"
-                                Width="*"/>
+                            <DataGridTextColumn Header="Precio"
+                                                Binding="{Binding Precio, StringFormat={}{0:N0} CLP}"
+                                                Width="120"
+                                                ElementStyle="{StaticResource TextoCeldaInventario}"/>
 
                             <!-- ACCIONES -->
-                            <DataGridTemplateColumn
-                                Header="Acciones"
-                                Width="120">
+                            <DataGridTemplateColumn Header="Acciones"
+                                                    Width="110">
 
                                 <DataGridTemplateColumn.CellTemplate>
 
@@ -331,26 +288,23 @@
                                             <!-- EDITAR -->
                                             <Button Content="✎"
                                                     Width="38"
-                                                    Height="30"
-                                                    Margin="2"
+                                                    Height="32"
+                                                    Margin="0,0,8,0"
                                                     Background="#0866CC"
                                                     Foreground="White"
                                                     BorderThickness="0"
                                                     Cursor="Hand"
-                                                    ToolTip="Editar repuesto"
                                                     Tag="{Binding}"
                                                     Click="EditarRepuesto_Click"/>
 
                                             <!-- ELIMINAR -->
                                             <Button Content="✕"
                                                     Width="38"
-                                                    Height="30"
-                                                    Margin="2"
+                                                    Height="32"
                                                     Background="#DC3545"
                                                     Foreground="White"
                                                     BorderThickness="0"
                                                     Cursor="Hand"
-                                                    ToolTip="Eliminar repuesto"
                                                     Tag="{Binding}"
                                                     Click="EliminarRepuesto_Click"/>
 

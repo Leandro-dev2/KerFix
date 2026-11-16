@@ -13,7 +13,7 @@
 
     <Window.Resources>
 
-        <!-- BOTONES DEL MENU LATERAL -->
+        <!-- BOTONES DEL MENÚ LATERAL -->
         <Style x:Key="MenuButton" TargetType="Button">
             <Setter Property="Height" Value="46"/>
             <Setter Property="Margin" Value="12,4"/>
@@ -101,8 +101,8 @@
             <Setter Property="Foreground" Value="#263247"/>
         </Style>
 
-        <!-- ENCABEZADOS DE TABLA -->
-        <Style x:Key="TableHeader" TargetType="TextBlock"
+        <Style x:Key="TableHeader"
+               TargetType="TextBlock"
                BasedOn="{StaticResource TableText}">
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="#172334"/>
@@ -112,24 +112,16 @@
 
     <!-- ESTRUCTURA PRINCIPAL -->
     <Grid>
-
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="230"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ======================= -->
-        <!-- MENU LATERAL -->
-        <!-- ======================= -->
-
-        <!-- ======================= -->
-        <!-- CONTENIDO PRINCIPAL -->
-        <!-- ======================= -->
-
-        <!-- ======================= -->
-
+        <!-- MENÚ LATERAL FIJO -->
         <Border Grid.Column="0"
-                Background="#101F3D" RenderTransformOrigin="0.5,0.5">
+                Background="#101F3D"
+                RenderTransformOrigin="0.5,0.5">
+
             <Border.RenderTransform>
                 <TransformGroup>
                     <ScaleTransform/>
@@ -141,22 +133,20 @@
 
             <DockPanel>
 
-                <!-- LOGO Y TITULO -->
                 <StackPanel DockPanel.Dock="Top"
                             Margin="20,28,20,28">
 
                     <Border Background="#395071"
                             Height="1"
                             Margin="0,25,0,0"/>
-                    <Image Source="/Images/logo.png"
-                               Width="185"
-                               Height="100"
-                               Stretch="Uniform"
-                               HorizontalAlignment="Center"/>
 
+                    <Image Source="/Images/logo.png"
+                           Width="185"
+                           Height="100"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- OPCIONES DE NAVEGACION -->
                 <StackPanel>
 
                     <Button Content="⌂   Inicio"
@@ -184,20 +174,19 @@
                             Content="▣   Inventario"
                             Style="{StaticResource MenuButton}"
                             Click="Inventario_Click"/>
+
                     <Button x:Name="BtnServicios"
                             Content="⚙   Servicios"
                             Style="{StaticResource MenuButton}"
                             Click="Servicios_Click"/>
 
                 </StackPanel>
-
             </DockPanel>
-
         </Border>
 
-        <!-- ======================= -->
-
-        <ScrollViewer x:Name="PanelInicio" Grid.Column="1"
+        <!-- PANEL PRINCIPAL -->
+        <ScrollViewer x:Name="PanelInicio"
+                      Grid.Column="1"
                       VerticalScrollBarVisibility="Auto">
 
             <Grid Margin="25">
@@ -209,7 +198,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- TITULO -->
+                <!-- TÍTULO -->
                 <StackPanel Grid.Row="0"
                             Margin="5,5,0,22">
 
@@ -222,13 +211,9 @@
                                FontSize="15"
                                Foreground="#64748B"
                                Margin="0,4,0,0"/>
-
                 </StackPanel>
 
-                <!-- ======================= -->
-                <!-- ESTADISTICAS -->
-                <!-- ======================= -->
-
+                <!-- ESTADÍSTICAS -->
                 <Grid Grid.Row="1"
                       Margin="0,0,0,18">
 
@@ -244,49 +229,43 @@
                             Style="{StaticResource CardStyle}">
 
                         <StackPanel>
-
                             <TextBlock Text="Pendientes"
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
                             <TextBlock x:Name="TxtInicioPendientes"
-                                    Text="0"
-                                    FontSize="32"
-                                    FontWeight="Bold"
-                                    Foreground="#172334"
-                                    Margin="0,8,0,8"/>
+                                       Text="0"
+                                       FontSize="32"
+                                       FontWeight="Bold"
+                                       Foreground="#172334"
+                                       Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#F59E0B"
                                     CornerRadius="3"/>
-
                         </StackPanel>
-
                     </Border>
 
-                    <!-- EN REPARACION -->
+                    <!-- EN REPARACIÓN -->
                     <Border Grid.Column="1"
                             Style="{StaticResource CardStyle}">
 
                         <StackPanel>
-
                             <TextBlock Text="En reparación"
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
                             <TextBlock x:Name="TxtInicioEnReparacion"
-                                        Text="0"
-                                        FontSize="32"
-                                        FontWeight="Bold"
-                                        Foreground="#172334"
-                                        Margin="0,8,0,8"/>
+                                       Text="0"
+                                       FontSize="32"
+                                       FontWeight="Bold"
+                                       Foreground="#172334"
+                                       Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#1477D4"
                                     CornerRadius="3"/>
-
                         </StackPanel>
-
                     </Border>
 
                     <!-- FINALIZADOS -->
@@ -294,24 +273,21 @@
                             Style="{StaticResource CardStyle}">
 
                         <StackPanel>
-
                             <TextBlock Text="Finalizados"
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
                             <TextBlock x:Name="TxtInicioFinalizados"
-                                        Text="0"
-                                        FontSize="32"
-                                        FontWeight="Bold"
-                                        Foreground="#172334"
-                                        Margin="0,8,0,8"/>
+                                       Text="0"
+                                       FontSize="32"
+                                       FontWeight="Bold"
+                                       Foreground="#172334"
+                                       Margin="0,8,0,8"/>
 
                             <Border Height="4"
                                     Background="#16A34A"
                                     CornerRadius="3"/>
-
                         </StackPanel>
-
                     </Border>
 
                     <!-- REPUESTOS -->
@@ -319,12 +295,12 @@
                             Style="{StaticResource CardStyle}">
 
                         <StackPanel>
-
                             <TextBlock Text="Repuestos"
                                        Foreground="#64748B"
                                        FontSize="14"/>
 
-                            <TextBlock Text="128"
+                            <TextBlock x:Name="TxtInicioRepuestos"
+                                       Text="0"
                                        FontSize="32"
                                        FontWeight="Bold"
                                        Foreground="#172334"
@@ -333,17 +309,12 @@
                             <Border Height="4"
                                     Background="#9333EA"
                                     CornerRadius="3"/>
-
                         </StackPanel>
-
                     </Border>
 
                 </Grid>
 
-                <!-- ======================= -->
-                <!-- ACCIONES RAPIDAS -->
-                <!-- ======================= -->
-
+                <!-- ACCIONES RÁPIDAS -->
                 <Grid Grid.Row="2"
                       Margin="5,0,5,22">
 
@@ -362,13 +333,9 @@
                             Content="＋  Nuevo Registro"
                             Style="{StaticResource ActionButton}"
                             Click="NuevoRegistroInicio_Click"/>
-
                 </Grid>
 
-                <!-- ======================= -->
-                <!-- HISTORIAL -->
-                <!-- ======================= -->
-
+                <!-- HISTORIAL DE REGISTROS -->
                 <Border Grid.Row="3"
                         Style="{StaticResource CardStyle}"
                         Margin="6,0,6,8"
@@ -381,7 +348,6 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- ENCABEZADO HISTORIAL -->
                         <Grid Grid.Row="0"
                               Margin="0,0,0,18">
 
@@ -404,10 +370,8 @@
                                      Text="Buscar registros..."
                                      Foreground="#64748B"
                                      BorderBrush="#CBD5E1"/>
-
                         </Grid>
 
-                        <!-- TABLA -->
                         <DataGrid Grid.Row="1"
                                   x:Name="TablaRegistros"
                                   AutoGenerateColumns="False"
@@ -456,45 +420,50 @@
                                     Width="1.2*"/>
 
                             </DataGrid.Columns>
-
                         </DataGrid>
 
                     </Grid>
-
                 </Border>
 
             </Grid>
-
         </ScrollViewer>
 
-        <!-- Inventario: ocupa solo el panel derecho -->
-        <local:InventarioView x:Name="PanelInventario"
-                             Grid.Column="1"
-                             Visibility="Collapsed"/>
-        <!-- Formulario para agregar y editar repuestos -->
+        <!-- PANELES DEL LADO DERECHO -->
+
+        <local:InventarioView
+            x:Name="PanelInventario"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
         <local:FormularioRepuestoView
             x:Name="PanelFormularioRepuesto"
             Grid.Column="1"
             Visibility="Collapsed"/>
-        <!-- Módulo Clientes -->
-        <local:ClientesView x:Name="PanelClientes"
-                    Grid.Column="1"
-                    Visibility="Collapsed"/>
-        <!-- Módulo Registros -->
-        <local:RegistroView x:Name="PanelRegistros"
-                    Grid.Column="1"
-                    Visibility="Collapsed"/>
-        <local:NuevoRegistroView x:Name="PanelNuevoRegistro"
-                    Grid.Column="1"
-                    Visibility="Collapsed"/>
-        <!-- Módulo Servicios -->
-        <local:ServicioView x:Name="PanelServicios"
-                    Grid.Column="1"
-                    Visibility="Collapsed"/>
-        <!-- Módulo Despachos -->
-        <local:DespachoView x:Name="PanelDespachos"
-                    Grid.Column="1"
-                    Visibility="Collapsed"/>
-    </Grid>
 
+        <local:ClientesView
+            x:Name="PanelClientes"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+        <local:RegistroView
+            x:Name="PanelRegistros"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+        <local:NuevoRegistroView
+            x:Name="PanelNuevoRegistro"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+        <local:ServicioView
+            x:Name="PanelServicios"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+        <local:DespachoView
+            x:Name="PanelDespachos"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+    </Grid>
 </Window>

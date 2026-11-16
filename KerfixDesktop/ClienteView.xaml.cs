@@ -4,10 +4,11 @@ using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Net.Http;
 using KerfixDesktop.Services;
 using KerfixDesktop.Models;
 
@@ -16,11 +17,9 @@ namespace KerfixDesktop
     public partial class ClientesView : UserControl
     {
         private readonly HttpClient _httpClient;
-
-        
-
         private readonly ClienteApiService _clienteApiService;
         private readonly RegistroApiService _registroApiService;
+
         private ObservableCollection<ClienteDemo> clientes = new();
         private ICollectionView vistaClientes;
         private string filtroActual = "Todos";
@@ -32,29 +31,33 @@ namespace KerfixDesktop
                 BaseAddress = new Uri("https://localhost:7184/")
             };
 
-            _clienteApiService = new ClienteApiService(_httpClient);
-            _registroApiService = new RegistroApiService(_httpClient);
+            _clienteApiService =
+                new ClienteApiService(_httpClient);
+
+            _registroApiService =
+                new RegistroApiService(_httpClient);
 
             InitializeComponent();
-            Loaded += ClientesView_Loaded;
-
-            
 
             vistaClientes = CollectionViewSource
                 .GetDefaultView(clientes);
 
             vistaClientes.Filter = FiltrarCliente;
+
             TablaClientes.ItemsSource = vistaClientes;
 
-            ActualizarEstadisticas();
+            Loaded += ClientesView_Loaded;
 
-          
+            ActualizarEstadisticas();
         }
 
+        // ========================================
+        // CARGAR CLIENTES
+        // ========================================
 
         private async void ClientesView_Loaded(
-    object sender,
-    RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             try
             {
@@ -63,18 +66,21 @@ namespace KerfixDesktop
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"Error al cargar clientes: {ex.Message}");
+                    $"Error al cargar clientes:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
 
-
         public async Task RecargarClientesAsync()
         {
-            // Obtener clientes y registros reales desde la API
-            var clientesApi = await _clienteApiService.ObtenerClientesAsync();
-            var registrosApi = await _registroApiService.ObtenerRegistrosAsync();
+            var clientesApi =
+                await _clienteApiService.ObtenerClientesAsync();
 
-            // Agrupar los registros según el ID del cliente
+            var registrosApi =
+                await _registroApiService.ObtenerRegistrosAsync();
+
             var registrosPorCliente = registrosApi
                 .GroupBy(r => r.IdCliente)
                 .ToDictionary(
@@ -82,7 +88,6 @@ namespace KerfixDesktop
                     grupo => grupo.ToList()
                 );
 
-            // Recordar el cliente seleccionado
             int? idSeleccionado =
                 (TablaClientes.SelectedItem as ClienteDemo)?.Id;
 
@@ -90,22 +95,24 @@ namespace KerfixDesktop
 
             foreach (var cliente in clientesApi)
             {
-                // Obtener los registros correspondientes al cliente
-                var registrosCliente = registrosPorCliente.TryGetValue(
-                    cliente.Id,
-                    out var encontrados)
+                var registrosCliente =
+                    registrosPorCliente.TryGetValue(
+                        cliente.Id,
+                        out var encontrados)
                         ? encontrados
                         : new List<Registro>();
 
-                // Convertir registros de API a registros de interfaz
                 var historial = registrosCliente
                     .Select(registro => new RegistroClienteDemo
                     {
                         Fecha = registro.FechaRecepcion,
 
-                        Equipo = $"{registro.Tipo} - {registro.Marca} {registro.Modelo}".Trim(),
+                        Equipo =
+                            $"{registro.Tipo} - {registro.Marca} {registro.Modelo}".Trim(),
 
-                        Estado = registro.Estado
+                        Estado = registro.Estado == "En revision"
+                            ? "En revisión"
+                            : registro.Estado
                     })
                     .OrderByDescending(r => r.Fecha)
                     .ToList();
@@ -115,20 +122,15 @@ namespace KerfixDesktop
                     Id = cliente.Id,
                     Nombre = cliente.Nombre,
                     Telefono = cliente.Telefono,
-
-                    // Número real de recepciones del cliente
                     Atenciones = registrosCliente.Count,
-
-                    // Historial real de recepciones
                     Registros = historial
                 });
             }
 
-            // Actualizar filtros y estadísticas
             vistaClientes.Refresh();
+
             ActualizarEstadisticas();
 
-            // Restaurar selección cuando sea posible
             TablaClientes.SelectedItem = clientes
                 .FirstOrDefault(c => c.Id == idSeleccionado)
                 ?? vistaClientes.Cast<ClienteDemo>().FirstOrDefault();
@@ -137,8 +139,10 @@ namespace KerfixDesktop
                 TablaClientes.SelectedItem as ClienteDemo);
         }
 
-
+        // ========================================
         // ESTADÍSTICAS
+        // ========================================
+
         private void ActualizarEstadisticas()
         {
             TxtTotalClientes.Text = clientes.Count.ToString();
@@ -160,7 +164,10 @@ namespace KerfixDesktop
                 $"Mostrando: {cantidad} clientes";
         }
 
-        // BUSCADOR Y FILTRO
+        // ========================================
+        // BUSCADOR Y FILTROS
+        // ========================================
+
         private bool FiltrarCliente(object objeto)
         {
             if (objeto is not ClienteDemo cliente)
@@ -188,7 +195,8 @@ namespace KerfixDesktop
         }
 
         private void TxtBuscarCliente_TextChanged(
-            object sender, TextChangedEventArgs e)
+            object sender,
+            TextChangedEventArgs e)
         {
             if (vistaClientes == null)
                 return;
@@ -197,7 +205,8 @@ namespace KerfixDesktop
         }
 
         private void BtnFiltroClientes_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (BtnFiltroClientes.ContextMenu != null)
             {
@@ -209,7 +218,8 @@ namespace KerfixDesktop
         }
 
         private void FiltroClientes_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (sender is MenuItem opcion)
             {
@@ -244,7 +254,10 @@ namespace KerfixDesktop
                 TablaClientes.SelectedItem as ClienteDemo);
         }
 
-        // SELECCIÓN DE CLIENTE
+        // ========================================
+        // SELECCIONAR CLIENTE
+        // ========================================
+
         private void TablaClientes_SelectionChanged(
             object sender,
             SelectionChangedEventArgs e)
@@ -265,16 +278,19 @@ namespace KerfixDesktop
                 TxtDetalleAtenciones.Text = "-";
 
                 ListaRegistros.ItemsSource = null;
-                TxtSinRegistros.Visibility = Visibility.Visible;
+
+                TxtSinRegistros.Visibility =
+                    Visibility.Visible;
+
                 return;
             }
 
             TxtDetalleNombre.Text = cliente.Nombre;
             TxtDetalleTelefono.Text = cliente.Telefono;
+
             TxtDetalleAtenciones.Text =
                 cliente.Atenciones.ToString();
 
-            // Solo los últimos 4 registros
             var recientes = cliente.Registros
                 .OrderByDescending(r => r.Fecha)
                 .Take(4)
@@ -288,101 +304,189 @@ namespace KerfixDesktop
                     : Visibility.Collapsed;
         }
 
-        // EDITAR CLIENTE (PENDIENTE)
+        // ========================================
+        // EDITAR CLIENTE
+        // ========================================
 
         private async void EditarCliente_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
-            if (sender is Button boton &&
-                boton.Tag is ClienteDemo cliente)
+            if (sender is not Button boton ||
+                boton.Tag is not ClienteDemo cliente)
             {
-                var ventana = new EditarClienteWindow(cliente);
-
-                ventana.Owner = Window.GetWindow(this);
-
-                if (ventana.ShowDialog() == true)
-                {
-                    try
-                    {
-                        var clienteActualizado = new Cliente
-                        {
-                            Id = cliente.Id,
-                            Nombre = ventana.NombreEditado,
-                            Telefono = ventana.TelefonoEditado
-                        };
-
-                        await _clienteApiService.ActualizarClienteAsync(
-                            cliente.Id,
-                            clienteActualizado
-                            );
-
-                        cliente.Nombre = clienteActualizado.Nombre;
-                        cliente.Telefono = clienteActualizado.Telefono;
-
-                        vistaClientes.Refresh();
-                        ActualizarVista();
-
-                        MessageBox.Show(
-                            "Cliente actualizado correctamente.",
-                            "KerFix Manager",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information
-                        );
-                    }
-                    catch (HttpRequestException ex)
-                    {
-                        MessageBox.Show(
-                            $"Error al actualizar el cliente: {ex.Message}",
-                            "KerFix Manager",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error
-                        );
-                    }
-                    
-                }
+                return;
             }
-         }
 
-
-        // ELIMINAR CLIENTE (PRUEBA LOCAL)
-        private void EliminarCliente_Click(
-            object sender, RoutedEventArgs e)
-        {
-            if (sender is Button boton &&
-                boton.Tag is ClienteDemo cliente)
+            var ventana = new EditarClienteWindow(cliente)
             {
-                var respuesta = MessageBox.Show(
-                    "¿Eliminar a " + cliente.Nombre + "?",
+                Owner = Window.GetWindow(this)
+            };
+
+            if (ventana.ShowDialog() != true)
+                return;
+
+            try
+            {
+                boton.IsEnabled = false;
+
+                var clienteActualizado = new Cliente
+                {
+                    Id = cliente.Id,
+                    Nombre = ventana.NombreEditado,
+                    Telefono = ventana.TelefonoEditado
+                };
+
+                await _clienteApiService.ActualizarClienteAsync(
+                    cliente.Id,
+                    clienteActualizado);
+
+                await RecargarClientesAsync();
+
+                MessageBox.Show(
+                    "Cliente actualizado correctamente.",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al actualizar el cliente:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                boton.IsEnabled = true;
+            }
+        }
+
+        // ========================================
+        // ELIMINAR CLIENTE DESDE LA API
+        // ========================================
+
+        private async void EliminarCliente_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            if (sender is not Button boton ||
+                boton.Tag is not ClienteDemo cliente)
+            {
+                return;
+            }
+
+            // Comprobar registros asociados en la API
+            try
+            {
+                boton.IsEnabled = false;
+
+                var registrosApi =
+                    await _registroApiService.ObtenerRegistrosAsync();
+
+                int atenciones = registrosApi.Count(r =>
+                    r.IdCliente == cliente.Id);
+
+                if (atenciones > 0)
+                {
+                    MessageBox.Show(
+                        $"No puedes eliminar a {cliente.Nombre} " +
+                        $"porque tiene {atenciones} registro(s) asociado(s).\n\n" +
+                        "Debes conservar el historial de atención. " +
+                        "Si deseas eliminarlo, primero revisa " +
+                        "sus registros y despachos.",
+                        "Cliente con historial",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    return;
+                }
+
+                var confirmacion = MessageBox.Show(
+                    $"¿Deseas eliminar al cliente {cliente.Nombre}?\n\n" +
+                    $"ID: {cliente.Id}\n" +
+                    $"Teléfono: {cliente.Telefono}\n\n" +
+                    "El cliente se eliminará definitivamente " +
+                    "de la base de datos.",
                     "Confirmar eliminación",
                     MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
+                    MessageBoxImage.Warning);
 
-                if (respuesta == MessageBoxResult.Yes)
+                if (confirmacion != MessageBoxResult.Yes)
+                    return;
+
+                // Solicitud DELETE real a la API
+                using var respuesta = await _httpClient.DeleteAsync(
+                    $"api/clientes/{cliente.Id}");
+
+                if (!respuesta.IsSuccessStatusCode)
                 {
-                    clientes.Remove(cliente);
-                    ActualizarEstadisticas();
-                    ActualizarVista();
+                    string detalle =
+                        await respuesta.Content.ReadAsStringAsync();
+
+                    MessageBox.Show(
+                        $"No se pudo eliminar el cliente.\n\n" +
+                        $"Código: {(int)respuesta.StatusCode}\n" +
+                        detalle,
+                        "KerFix Manager",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    return;
                 }
+
+                // Recargar desde PostgreSQL
+                await RecargarClientesAsync();
+
+                MessageBox.Show(
+                    "Cliente eliminado correctamente de la base de datos.",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al eliminar el cliente:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                boton.IsEnabled = true;
             }
         }
     }
 
-    // MODELOS TEMPORALES PARA LA INTERFAZ
+    // ========================================
+    // MODELOS DE LA INTERFAZ
+    // ========================================
+
     public class ClienteDemo
     {
         public int Id { get; set; }
+
         public string Nombre { get; set; } = "";
         public string Telefono { get; set; } = "";
+
         public int Atenciones { get; set; }
 
-        public List<RegistroClienteDemo> Registros { get; set; }
-            = new();
+        public List<RegistroClienteDemo> Registros
+        {
+            get;
+            set;
+        } = new();
     }
 
     public class RegistroClienteDemo
     {
         public DateTime Fecha { get; set; }
+
         public string Equipo { get; set; } = "";
+
         public string Estado { get; set; } = "";
     }
 }
+

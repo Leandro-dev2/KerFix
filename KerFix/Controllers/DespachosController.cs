@@ -18,7 +18,7 @@ namespace KerFix.Controllers
             _context = context;
         }
 
-        // CONSULTAR TODOS LOS DESPACHOS
+        // CONSULTAR DESPACHOS
         [HttpGet]
         public async Task<IActionResult> ObtenerDespachos()
         {
@@ -40,7 +40,7 @@ namespace KerFix.Controllers
             return Ok(despachos);
         }
 
-        // CONSULTAR DESPACHO POR ID
+        // CONSULTAR POR ID
         [HttpGet("{id:int}")]
         public async Task<IActionResult> ObtenerDespacho(int id)
         {
@@ -72,6 +72,7 @@ namespace KerFix.Controllers
             [FromBody] GuardarDespachoRequest datos)
         {
             var error = ValidarDetalles(datos.Detalles);
+
             if (error != null)
                 return BadRequest(error);
 
@@ -85,14 +86,22 @@ namespace KerFix.Controllers
                     .FindAsync(datos.RegistroId);
 
                 if (registro == null)
-                    return BadRequest("El equipo no está registrado");
+                    return BadRequest("Registro no encontrado");
 
-                if (registro.Estado == "Completado")
-                    return BadRequest("Este equipo ya está completado");
+                // Solo equipos completados pueden despacharse.
+                if (registro.Estado != "Completado")
+                {
+                    return BadRequest(
+                        "Solo puedes preparar despachos " +
+                        "de registros completados.");
+                }
 
-                if (await _context.Despachos
-                    .AnyAsync(d => d.RegistroId == datos.RegistroId))
-                    return BadRequest("Este equipo ya tiene un despacho");
+                bool existe = await _context.Despachos
+                    .AnyAsync(d => d.RegistroId == datos.RegistroId);
+
+                if (existe)
+                    return BadRequest(
+                        "Este registro ya tiene un despacho.");
 
                 var despacho = new Despacho
                 {
@@ -108,7 +117,8 @@ namespace KerFix.Controllers
                 despacho.ValorTotal =
                     await AgregarDetalles(despacho.Id, datos.Detalles);
 
-                registro.Estado = "Completado";
+                // El registro ya está completado.
+                // No necesitamos cambiar su estado.
 
                 await _context.SaveChangesAsync();
                 await transaccion.CommitAsync();
@@ -132,8 +142,8 @@ namespace KerFix.Controllers
             catch (Exception)
             {
                 await transaccion.RollbackAsync();
-                return StatusCode(500,
-                    "No se pudo crear el despacho");
+                return StatusCode(
+                    500, "No se pudo crear el despacho");
             }
         }
 
@@ -144,6 +154,7 @@ namespace KerFix.Controllers
             [FromBody] EditarDespachoRequest datos)
         {
             var error = ValidarDetalles(datos.Detalles);
+
             if (error != null)
                 return BadRequest(error);
 
@@ -153,18 +164,31 @@ namespace KerFix.Controllers
 
             try
             {
-                var despacho = await _context.Despachos.FindAsync(id);
+                var despacho = await _context.Despachos
+                    .FindAsync(id);
 
                 if (despacho == null)
                     return NotFound("Despacho no encontrado");
 
-                var detallesAnteriores = await _context.DespachoDetalles
+                var registro = await _context.Registros
+                    .FindAsync(despacho.RegistroId);
+
+                if (registro == null ||
+                    registro.Estado != "Completado")
+                {
+                    return BadRequest(
+                        "El registro debe estar completado " +
+                        "para editar su despacho.");
+                }
+
+                var anteriores = await _context.DespachoDetalles
                     .Where(d => d.DespachoId == id)
                     .ToListAsync();
 
-                await DevolverInventario(detallesAnteriores);
+                await DevolverInventario(anteriores);
 
-                _context.DespachoDetalles.RemoveRange(detallesAnteriores);
+                _context.DespachoDetalles.RemoveRange(anteriores);
+
                 await _context.SaveChangesAsync();
 
                 despacho.ObsRecom = datos.ObsRecom;
@@ -190,8 +214,8 @@ namespace KerFix.Controllers
             catch (Exception)
             {
                 await transaccion.RollbackAsync();
-                return StatusCode(500,
-                    "No se pudo actualizar el despacho");
+                return StatusCode(
+                    500, "No se pudo actualizar el despacho");
             }
         }
 
@@ -216,11 +240,8 @@ namespace KerFix.Controllers
 
                 await DevolverInventario(detalles);
 
-                var registro = await _context.Registros
-                    .FindAsync(despacho.RegistroId);
-
-                if (registro != null)
-                    registro.Estado = "En revision";
+                // El estado del registro no cambia.
+                // Sigue completado y puede prepararse nuevamente.
 
                 _context.DespachoDetalles.RemoveRange(detalles);
                 _context.Despachos.Remove(despacho);
@@ -237,28 +258,34 @@ namespace KerFix.Controllers
             catch (Exception)
             {
                 await transaccion.RollbackAsync();
-                return StatusCode(500,
-                    "No se pudo anular el despacho");
+                return StatusCode(
+                    500, "No se pudo anular el despacho");
             }
         }
 
-        // VALIDAR SERVICIOS Y REPUESTOS
+        // VALIDAR DETALLES
         private static string? ValidarDetalles(
             List<DetalleRequest>? detalles)
         {
             if (detalles == null || detalles.Count == 0)
-                return "Debes agregar al menos un servicio o repuesto";
+                return "Debes agregar un servicio o repuesto";
 
             foreach (var item in detalles)
             {
                 if (item.Cantidad <= 0)
                     return "La cantidad debe ser mayor a cero";
 
-                bool repuesto = item.InventarioRepuestoId.HasValue;
-                bool servicio = item.ServicioId.HasValue;
+                bool tieneRepuesto =
+                    item.InventarioRepuestoId.HasValue;
 
-                if (repuesto == servicio)
-                    return "Cada detalle debe indicar un servicio o un repuesto";
+                bool tieneServicio =
+                    item.ServicioId.HasValue;
+
+                if (tieneRepuesto == tieneServicio)
+                {
+                    return "Cada detalle debe indicar " +
+                           "un servicio o un repuesto";
+                }
             }
 
             return null;
@@ -305,14 +332,15 @@ namespace KerFix.Controllers
 
                 decimal subtotal = precio * item.Cantidad;
 
-                _context.DespachoDetalles.Add(new DespachoDetalle
-                {
-                    DespachoId = despachoId,
-                    InventarioRepuestoId = item.InventarioRepuestoId,
-                    ServicioId = item.ServicioId,
-                    Cantidad = item.Cantidad,
-                    Valor = subtotal
-                });
+                _context.DespachoDetalles.Add(
+                    new DespachoDetalle
+                    {
+                        DespachoId = despachoId,
+                        InventarioRepuestoId = item.InventarioRepuestoId,
+                        ServicioId = item.ServicioId,
+                        Cantidad = item.Cantidad,
+                        Valor = subtotal
+                    });
 
                 total += subtotal;
             }
@@ -320,7 +348,7 @@ namespace KerFix.Controllers
             return total;
         }
 
-        // DEVOLVER REPUESTOS AL INVENTARIO
+        // RESTAURAR INVENTARIO
         private async Task DevolverInventario(
             List<DespachoDetalle> detalles)
         {
@@ -333,14 +361,16 @@ namespace KerFix.Controllers
                     .FindAsync(detalle.InventarioRepuestoId.Value);
 
                 if (repuesto == null)
+                {
                     throw new ArgumentException(
-                        "No se encontró el repuesto para restaurar el inventario");
+                        "No se encontró el repuesto " +
+                        "para restaurar el inventario");
+                }
 
                 repuesto.Cantidad += detalle.Cantidad;
             }
         }
 
-        // DATOS PARA CREAR UN DESPACHO
         public class GuardarDespachoRequest
         {
             public int RegistroId { get; set; }
@@ -348,14 +378,12 @@ namespace KerFix.Controllers
             public List<DetalleRequest> Detalles { get; set; } = new();
         }
 
-        // DATOS PARA EDITAR UN DESPACHO
         public class EditarDespachoRequest
         {
             public string? ObsRecom { get; set; }
             public List<DetalleRequest> Detalles { get; set; } = new();
         }
 
-        // DATOS DE SERVICIOS Y REPUESTOS
         public class DetalleRequest
         {
             public int? InventarioRepuestoId { get; set; }

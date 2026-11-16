@@ -5,14 +5,24 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using Microsoft.Win32;
+using KerfixDesktop.Services;
 
 namespace KerfixDesktop
 {
     public partial class DespachoView : UserControl
     {
+        private readonly HttpClient _httpClient;
+        private readonly RegistroApiService _registroApiService;
+        private readonly ClienteApiService _clienteApiService;
+        private readonly InventarioApiService _inventarioApiService;
+
         private readonly ObservableCollection<DespachoDemo> despachos = new();
         private readonly ObservableCollection<DetalleDespachoDemo> detallesEdicion = new();
 
@@ -22,8 +32,10 @@ namespace KerfixDesktop
         private ICollectionView? vistaDespachos;
         private DespachoDemo? despachoActual;
 
-        // FILTRO ACTUAL
         private string filtroActual = "Todos";
+
+        private bool cargando = false;
+        private bool guardando = false;
 
         private static readonly CultureInfo CulturaChile =
             CultureInfo.GetCultureInfo("es-CL");
@@ -32,7 +44,19 @@ namespace KerfixDesktop
         {
             InitializeComponent();
 
-            CargarDatosPrueba();
+            _httpClient = new HttpClient
+            {
+                BaseAddress = new Uri("https://localhost:7184/")
+            };
+
+            _registroApiService =
+                new RegistroApiService(_httpClient);
+
+            _clienteApiService =
+                new ClienteApiService(_httpClient);
+
+            _inventarioApiService =
+                new InventarioApiService(_httpClient);
 
             vistaDespachos = CollectionViewSource
                 .GetDefaultView(despachos);
@@ -42,174 +66,218 @@ namespace KerfixDesktop
             TablaDespachos.ItemsSource = vistaDespachos;
             TablaDetalles.ItemsSource = detallesEdicion;
 
+            CmbServicios.DisplayMemberPath = "Nombre";
+            CmbComponentes.DisplayMemberPath = "Nombre";
+
             CmbServicios.ItemsSource = servicios;
             CmbComponentes.ItemsSource = componentes;
 
-            ActualizarEstadisticas();
+            Loaded += DespachoView_Loaded;
 
-            TablaDespachos.SelectedItem = despachos.FirstOrDefault();
+            ActualizarEstadisticas();
         }
 
         // ========================================
-        // DATOS DE PRUEBA
+        // CARGAR DESPACHOS
         // ========================================
 
-        private void CargarDatosPrueba()
+        private async void DespachoView_Loaded(
+            object sender,
+            RoutedEventArgs e)
         {
-            despachos.Add(new DespachoDemo
+            try
             {
-                RegistroId = 12,
-                Cliente = "Juan Pérez",
-                Equipo = "Notebook Dell",
-                FechaIngreso = new DateTime(2026, 11, 10)
-            });
+                await RecargarDespachosAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al cargar despachos:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
 
-            despachos.Add(new DespachoDemo
+        public async Task RecargarDespachosAsync()
+        {
+            if (cargando)
+                return;
+
+            cargando = true;
+
+            try
             {
-                RegistroId = 11,
-                Cliente = "María López",
-                Equipo = "PC Gamer",
-                FechaIngreso = new DateTime(2026, 11, 9),
-                Preparado = true,
-                FechaTermino = new DateTime(2026, 11, 12),
-                Observaciones = "Limpieza general y optimización.",
-                Detalles = new()
+                int? seleccionado =
+                    despachoActual?.RegistroId;
+
+                var registrosApi =
+                    await _registroApiService.ObtenerRegistrosAsync();
+
+                var clientesApi =
+                    await _clienteApiService.ObtenerClientesAsync();
+
+                var inventarioApi =
+                    await _inventarioApiService.ObtenerRepuestosAsync();
+
+                var despachosApi =
+                    await _httpClient.GetFromJsonAsync<List<DespachoApi>>(
+                        "api/despachos")
+                    ?? new();
+
+                var serviciosApi =
+                    await _httpClient.GetFromJsonAsync<List<ServicioDespachoApi>>(
+                        "api/servicios")
+                    ?? new();
+
+                var clientesPorId =
+                    clientesApi.ToDictionary(c => c.Id);
+
+                var despachosPorRegistro = despachosApi
+                    .GroupBy(d => d.RegistroId)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.First());
+
+                // SERVICIOS REALES
+                servicios.Clear();
+
+                foreach (var servicio in serviciosApi)
                 {
-                    new DetalleDespachoDemo
+                    servicios.Add(new CatalogoDespachoDemo
                     {
-                        Tipo = "Servicio",
-                        CatalogoId = 3,
-                        Descripcion = "Optimización",
-                        Cantidad = 1,
-                        ValorUnitario = 10000
-                    },
-                    new DetalleDespachoDemo
-                    {
-                        Tipo = "Componente",
-                        CatalogoId = 2,
-                        Descripcion = "SSD SATA 480 GB",
-                        Cantidad = 1,
-                        ValorUnitario = 25000
-                    }
+                        Id = servicio.Id,
+                        Nombre = servicio.Tipo,
+                        Valor = servicio.Valor,
+                        CantidadDisponible = int.MaxValue
+                    });
                 }
-            });
 
-            despachos.Add(new DespachoDemo
-            {
-                RegistroId = 10,
-                Cliente = "Carlos Muñoz",
-                Equipo = "All-in-One HP",
-                FechaIngreso = new DateTime(2026, 11, 8),
-                Preparado = true,
-                FechaTermino = new DateTime(2026, 11, 11),
-                Observaciones = "Se realizó mantención general.",
-                Detalles = new()
+                CmbServicios.ItemsSource = null;
+                CmbServicios.ItemsSource = servicios;
+                CmbServicios.DisplayMemberPath = "Nombre";
+
+                // COMPONENTES REALES
+                componentes.Clear();
+
+                foreach (var repuesto in inventarioApi)
                 {
-                    new DetalleDespachoDemo
+                    componentes.Add(new CatalogoDespachoDemo
                     {
-                        Tipo = "Servicio",
-                        CatalogoId = 4,
-                        Descripcion = "Mantención",
-                        Cantidad = 1,
-                        ValorUnitario = 15000
-                    }
+                        Id = repuesto.Id,
+
+                        Nombre =
+                            $"{repuesto.TipoRepuesto} - " +
+                            $"{repuesto.Especificacion} " +
+                            $"{repuesto.Capacidad}".Trim(),
+
+                        Valor = repuesto.Precio,
+                        CantidadDisponible = repuesto.Cantidad
+                    });
                 }
-            });
 
-            despachos.Add(new DespachoDemo
-            {
-                RegistroId = 9,
-                Cliente = "Ana Torres",
-                Equipo = "Notebook Lenovo",
-                FechaIngreso = new DateTime(2026, 11, 7)
-            });
+                CmbComponentes.ItemsSource = null;
+                CmbComponentes.ItemsSource = componentes;
+                CmbComponentes.DisplayMemberPath = "Nombre";
 
-            despachos.Add(new DespachoDemo
-            {
-                RegistroId = 8,
-                Cliente = "Felipe Rojas",
-                Equipo = "PC Escritorio",
-                FechaIngreso = new DateTime(2026, 11, 6),
-                Preparado = true,
-                FechaTermino = new DateTime(2026, 11, 10),
-                Observaciones = "Formateo realizado correctamente.",
-                Detalles = new()
+                despachos.Clear();
+
+                // SOLO REGISTROS COMPLETADOS
+                foreach (var registro in registrosApi
+                    .Where(r => string.Equals(
+                        r.Estado?.Trim(),
+                        "Completado",
+                        StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(r => r.FechaRecepcion))
                 {
-                    new DetalleDespachoDemo
+                    clientesPorId.TryGetValue(
+                        registro.IdCliente,
+                        out var cliente);
+
+                    despachosPorRegistro.TryGetValue(
+                        registro.Id,
+                        out var despachoApi);
+
+                    var item = new DespachoDemo
                     {
-                        Tipo = "Servicio",
-                        CatalogoId = 1,
-                        Descripcion = "Formateo",
-                        Cantidad = 1,
-                        ValorUnitario = 15000
+                        RegistroId = registro.Id,
+
+                        Cliente = cliente?.Nombre
+                            ?? "Cliente no encontrado",
+
+                        Equipo =
+                            $"{registro.Tipo} - " +
+                            $"{registro.Marca} {registro.Modelo}".Trim(),
+
+                        FechaIngreso = registro.FechaRecepcion,
+                        DespachoId = despachoApi?.Id,
+                        Preparado = despachoApi != null,
+                        FechaTermino = despachoApi?.FechaTermino,
+                        Observaciones = despachoApi?.ObsRecom ?? "",
+                        EstadoRegistro = registro.Estado,
+
+                        ValorTotalGuardado =
+                            despachoApi?.ValorTotal ?? 0
+                    };
+
+                    if (despachoApi != null)
+                    {
+                        foreach (var detalle in despachoApi.Detalles)
+                        {
+                            bool esComponente =
+                                detalle.InventarioRepuestoId.HasValue;
+
+                            int idCatalogo = esComponente
+                                ? detalle.InventarioRepuestoId!.Value
+                                : detalle.ServicioId ?? 0;
+
+                            var catalogo = esComponente
+                                ? componentes.FirstOrDefault(c =>
+                                    c.Id == idCatalogo)
+                                : servicios.FirstOrDefault(c =>
+                                    c.Id == idCatalogo);
+
+                            decimal unitario = detalle.Cantidad > 0
+                                ? detalle.Valor / detalle.Cantidad
+                                : 0;
+
+                            item.Detalles.Add(new DetalleDespachoDemo
+                            {
+                                Tipo = esComponente
+                                    ? "Componente"
+                                    : "Servicio",
+
+                                CatalogoId = idCatalogo,
+
+                                Descripcion = catalogo?.Nombre
+                                    ?? $"Elemento #{idCatalogo}",
+
+                                Cantidad = detalle.Cantidad,
+                                ValorUnitario = unitario
+                            });
+                        }
                     }
+
+                    despachos.Add(item);
                 }
-            });
 
-            // SERVICIOS FICTICIOS
-            servicios.Add(new CatalogoDespachoDemo
-            {
-                Id = 1,
-                Nombre = "Formateo",
-                Valor = 15000
-            });
+                vistaDespachos?.Refresh();
+                ActualizarEstadisticas();
 
-            servicios.Add(new CatalogoDespachoDemo
-            {
-                Id = 2,
-                Nombre = "Formateo + Office",
-                Valor = 20000
-            });
+                TablaDespachos.SelectedItem =
+                    despachos.FirstOrDefault(d =>
+                        d.RegistroId == seleccionado &&
+                        FiltrarDespacho(d))
+                    ?? vistaDespachos?
+                        .Cast<DespachoDemo>()
+                        .FirstOrDefault();
 
-            servicios.Add(new CatalogoDespachoDemo
+                MostrarSeleccionado();
+            }
+            finally
             {
-                Id = 3,
-                Nombre = "Optimización",
-                Valor = 10000
-            });
-
-            servicios.Add(new CatalogoDespachoDemo
-            {
-                Id = 4,
-                Nombre = "Mantención",
-                Valor = 15000
-            });
-
-            servicios.Add(new CatalogoDespachoDemo
-            {
-                Id = 5,
-                Nombre = "Diagnóstico",
-                Valor = 5000
-            });
-
-            // COMPONENTES FICTICIOS
-            componentes.Add(new CatalogoDespachoDemo
-            {
-                Id = 1,
-                Nombre = "RAM DDR4 8 GB",
-                Valor = 18000
-            });
-
-            componentes.Add(new CatalogoDespachoDemo
-            {
-                Id = 2,
-                Nombre = "SSD SATA 480 GB",
-                Valor = 25000
-            });
-
-            componentes.Add(new CatalogoDespachoDemo
-            {
-                Id = 3,
-                Nombre = "HDD 1 TB",
-                Valor = 28000
-            });
-
-            componentes.Add(new CatalogoDespachoDemo
-            {
-                Id = 4,
-                Nombre = "Cable HDMI",
-                Valor = 4000
-            });
+                cargando = false;
+            }
         }
 
         // ========================================
@@ -241,7 +309,7 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // BUSCADOR Y FILTRO
+        // FILTROS
         // ========================================
 
         private bool FiltrarDespacho(object objeto)
@@ -249,16 +317,20 @@ namespace KerfixDesktop
             if (objeto is not DespachoDemo despacho)
                 return false;
 
-            string texto = TxtBuscarDespacho.Text.Trim();
+            string texto =
+                TxtBuscarDespacho?.Text.Trim() ?? "";
 
             bool coincideBusqueda =
                 string.IsNullOrWhiteSpace(texto) ||
                 despacho.RegistroTexto.Contains(
-                    texto, StringComparison.OrdinalIgnoreCase) ||
+                    texto,
+                    StringComparison.OrdinalIgnoreCase) ||
                 despacho.Cliente.Contains(
-                    texto, StringComparison.OrdinalIgnoreCase) ||
+                    texto,
+                    StringComparison.OrdinalIgnoreCase) ||
                 despacho.Equipo.Contains(
-                    texto, StringComparison.OrdinalIgnoreCase);
+                    texto,
+                    StringComparison.OrdinalIgnoreCase);
 
             bool coincideFiltro = filtroActual switch
             {
@@ -270,9 +342,9 @@ namespace KerfixDesktop
             return coincideBusqueda && coincideFiltro;
         }
 
-        // ABRIR MENÚ DE FILTROS
         private void BtnFiltrarDespacho_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (BtnFiltrarDespacho.ContextMenu != null)
             {
@@ -283,29 +355,27 @@ namespace KerfixDesktop
             }
         }
 
-        // SELECCIONAR FILTRO
         private void FiltroDespacho_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (sender is MenuItem opcion)
             {
-                filtroActual = opcion.Tag?.ToString() ?? "Todos";
+                filtroActual =
+                    opcion.Tag?.ToString() ?? "Todos";
 
                 ActualizarVista();
             }
         }
 
-        // BUSCADOR
         private void Buscar_TextChanged(
-            object sender, TextChangedEventArgs e)
+            object sender,
+            TextChangedEventArgs e)
         {
-            if (vistaDespachos == null)
-                return;
-
-            ActualizarVista();
+            if (vistaDespachos != null)
+                ActualizarVista();
         }
 
-        // ACTUALIZAR LISTADO
         private void ActualizarVista()
         {
             if (vistaDespachos == null)
@@ -314,34 +384,41 @@ namespace KerfixDesktop
             vistaDespachos.Refresh();
             ActualizarCantidadMostrada();
 
-            if (TablaDespachos.SelectedItem == null)
+            var visibles = vistaDespachos
+                .Cast<DespachoDemo>()
+                .ToList();
+
+            if (TablaDespachos.SelectedItem
+                is not DespachoDemo actual ||
+                !visibles.Contains(actual))
             {
-                TablaDespachos.SelectedItem = vistaDespachos
-                    .Cast<DespachoDemo>()
-                    .FirstOrDefault();
+                TablaDespachos.SelectedItem =
+                    visibles.FirstOrDefault();
             }
 
             MostrarSeleccionado();
         }
 
         // ========================================
-        // SELECCIÓN DEL DESPACHO
+        // SELECCIÓN
         // ========================================
 
         private void TablaDespachos_SelectionChanged(
-            object sender, SelectionChangedEventArgs e)
+            object sender,
+            SelectionChangedEventArgs e)
         {
             if (PanelDetalle == null)
                 return;
-
-            despachoActual =
-                TablaDespachos.SelectedItem as DespachoDemo;
 
             MostrarSeleccionado();
         }
 
         private void MostrarSeleccionado()
         {
+            if (PanelDetalle == null ||
+                PanelFormulario == null)
+                return;
+
             despachoActual =
                 TablaDespachos.SelectedItem as DespachoDemo;
 
@@ -351,6 +428,7 @@ namespace KerfixDesktop
             if (despachoActual == null)
             {
                 TxtTituloRegistro.Text = "Selecciona un registro";
+
                 TxtCliente.Text = "";
                 TxtEquipo.Text = "";
                 TxtFecha.Text = "";
@@ -403,18 +481,19 @@ namespace KerfixDesktop
 
             BtnPrepararEditar.IsEnabled = true;
 
-            // PDF SOLO PARA DESPACHOS PREPARADOS
             BtnGenerarPdf.IsEnabled = despachoActual.Preparado;
+
             BtnGenerarPdf.Opacity =
                 despachoActual.Preparado ? 1.0 : 0.5;
         }
 
         // ========================================
-        // PREPARAR O EDITAR DESPACHO
+        // PREPARAR / EDITAR
         // ========================================
 
         private void PrepararEditar_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (despachoActual == null)
                 return;
@@ -454,11 +533,12 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // AGREGAR SERVICIO
+        // AGREGAR SERVICIO / COMPONENTE
         // ========================================
 
         private void AgregarServicio_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             AgregarDetalle(
                 CmbServicios.SelectedItem as CatalogoDespachoDemo,
@@ -466,12 +546,9 @@ namespace KerfixDesktop
                 "Servicio");
         }
 
-        // ========================================
-        // AGREGAR COMPONENTE
-        // ========================================
-
         private void AgregarComponente_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             AgregarDetalle(
                 CmbComponentes.SelectedItem as CatalogoDespachoDemo,
@@ -505,14 +582,39 @@ namespace KerfixDesktop
                 d.Tipo == tipo &&
                 d.CatalogoId == item.Id);
 
-            if (existente != null)
+            int cantidadAnterior = existente?.Cantidad ?? 0;
+
+            if ((long)cantidadAnterior + cantidad > int.MaxValue)
             {
-                if ((long)existente.Cantidad + cantidad > int.MaxValue)
+                Aviso("La cantidad supera el límite permitido.");
+                return;
+            }
+
+            if (tipo == "Componente")
+            {
+                int disponible = item.CantidadDisponible;
+
+                if (despachoActual?.Preparado == true)
                 {
-                    Aviso("La cantidad supera el límite permitido.");
-                    return;
+                    disponible += despachoActual.Detalles
+                        .Where(d =>
+                            d.Tipo == "Componente" &&
+                            d.CatalogoId == item.Id)
+                        .Sum(d => d.Cantidad);
                 }
 
+                if (cantidadAnterior + cantidad > disponible)
+                {
+                    Aviso(
+                        $"Inventario insuficiente.\n" +
+                        $"Unidades disponibles: {disponible}");
+
+                    return;
+                }
+            }
+
+            if (existente != null)
+            {
                 existente.Cantidad += cantidad;
                 TablaDetalles.Items.Refresh();
             }
@@ -531,12 +633,9 @@ namespace KerfixDesktop
             ActualizarTotal();
         }
 
-        // ========================================
-        // QUITAR SERVICIO O COMPONENTE
-        // ========================================
-
         private void QuitarDetalle_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             if (sender is Button boton &&
                 boton.Tag is DetalleDespachoDemo detalle)
@@ -546,15 +645,10 @@ namespace KerfixDesktop
             }
         }
 
-        // ========================================
-        // CALCULAR TOTAL
-        // ========================================
-
         private void ActualizarTotal()
         {
-            decimal total = detallesEdicion.Sum(d => d.Subtotal);
-
-            TxtTotalFormulario.Text = Precio(total);
+            TxtTotalFormulario.Text =
+                Precio(detallesEdicion.Sum(d => d.Subtotal));
         }
 
         private static string Precio(decimal monto)
@@ -563,23 +657,22 @@ namespace KerfixDesktop
         }
 
         // ========================================
-        // GUARDAR DESPACHO DE PRUEBA
+        // GUARDAR DESPACHO
         // ========================================
 
-        private void GuardarDespacho_Click(
-            object sender, RoutedEventArgs e)
+        private async void GuardarDespacho_Click(
+            object sender,
+            RoutedEventArgs e)
         {
-            if (despachoActual == null)
+            if (despachoActual == null || guardando)
                 return;
 
-            string observaciones = TxtObservaciones.Text.Trim();
+            string observaciones =
+                TxtObservaciones.Text.Trim();
 
             if (string.IsNullOrWhiteSpace(observaciones))
             {
-                Aviso(
-                    "Ingresa el trabajo realizado, " +
-                    "observaciones o recomendaciones.");
-
+                Aviso("Ingresa las observaciones o recomendaciones.");
                 return;
             }
 
@@ -589,136 +682,307 @@ namespace KerfixDesktop
                 return;
             }
 
-            despachoActual.Observaciones = observaciones;
-
-            despachoActual.Detalles = detallesEdicion
-                .Select(d => new DetalleDespachoDemo
+            var detalles = detallesEdicion.Select(d =>
+                new DetalleDespachoRequest
                 {
-                    Tipo = d.Tipo,
-                    CatalogoId = d.CatalogoId,
-                    Descripcion = d.Descripcion,
-                    Cantidad = d.Cantidad,
-                    ValorUnitario = d.ValorUnitario
-                })
-                .ToList();
+                    ServicioId = d.Tipo == "Servicio"
+                        ? d.CatalogoId
+                        : null,
 
-            despachoActual.Preparado = true;
-            despachoActual.FechaTermino ??= DateTime.Now;
+                    InventarioRepuestoId = d.Tipo == "Componente"
+                        ? d.CatalogoId
+                        : null,
 
-            vistaDespachos?.Refresh();
+                    Cantidad = d.Cantidad
+                }).ToList();
 
-            ActualizarEstadisticas();
+            guardando = true;
 
-            // Si el registro ya no coincide con el filtro,
-            // seleccionar otro automáticamente.
-            if (!FiltrarDespacho(despachoActual))
+            try
             {
-                TablaDespachos.SelectedItem = vistaDespachos?
-                    .Cast<DespachoDemo>()
-                    .FirstOrDefault();
+                HttpResponseMessage respuesta;
+
+                if (despachoActual.Preparado &&
+                    despachoActual.DespachoId.HasValue)
+                {
+                    respuesta = await _httpClient.PutAsJsonAsync(
+                        $"api/despachos/{despachoActual.DespachoId.Value}",
+                        new
+                        {
+                            ObsRecom = observaciones,
+                            Detalles = detalles
+                        });
+                }
+                else
+                {
+                    respuesta = await _httpClient.PostAsJsonAsync(
+                        "api/despachos",
+                        new
+                        {
+                            RegistroId = despachoActual.RegistroId,
+                            ObsRecom = observaciones,
+                            Detalles = detalles
+                        });
+                }
+
+                using (respuesta)
+                {
+                    if (!respuesta.IsSuccessStatusCode)
+                    {
+                        string error =
+                            await respuesta.Content.ReadAsStringAsync();
+
+                        MessageBox.Show(
+                            $"No se pudo guardar.\n\n" +
+                            $"HTTP {(int)respuesta.StatusCode}\n{error}",
+                            "KerFix Manager",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+
+                        return;
+                    }
+                }
+
+                await RecargarDespachosAsync();
+
+                MessageBox.Show(
+                    "Despacho guardado correctamente.",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
             }
-
-            MostrarSeleccionado();
-
-            MessageBox.Show(
-                "Despacho actualizado en los datos de prueba.\n" +
-                "El guardado real en la API está pendiente.",
-                "KerFix Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Error al guardar despacho:\n{ex.Message}",
+                    "KerFix Manager",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                guardando = false;
+            }
         }
 
-        // ========================================
-        // CANCELAR SIN GUARDAR
-        // ========================================
-
         private void Cancelar_Click(
-            object sender, RoutedEventArgs e)
+            object sender,
+            RoutedEventArgs e)
         {
             detallesEdicion.Clear();
             MostrarSeleccionado();
         }
 
         // ========================================
-        // GENERAR PDF (PENDIENTE PARA TU AMIGO)
+        // GENERAR PDF
         // ========================================
 
-        private void GenerarPdf_Click(
-            object sender, RoutedEventArgs e)
+        private async void GenerarPdf_Click(
+            object sender,
+            RoutedEventArgs e)
         {
-            if (despachoActual == null)
-                return;
-
-            if (!despachoActual.Preparado)
+            if (despachoActual == null ||
+                !despachoActual.Preparado ||
+                !despachoActual.DespachoId.HasValue)
             {
-                Aviso("Primero debes preparar el despacho.");
+                Aviso("Primero debes preparar y guardar el despacho.");
                 return;
             }
 
-            MessageBox.Show(
-                "La generación del PDF estará disponible próximamente.",
-                "KerFix Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
+            var seleccionado = despachoActual;
 
-        // ========================================
-        // AVISOS
-        // ========================================
+            try
+            {
+                // Recuperar los datos reales del cliente y equipo.
+                var registros =
+                    await _registroApiService.ObtenerRegistrosAsync();
+
+                var clientes =
+                    await _clienteApiService.ObtenerClientesAsync();
+
+                var registro = registros.FirstOrDefault(r =>
+                    r.Id == seleccionado.RegistroId);
+
+                if (registro == null)
+                {
+                    Aviso("No se encontró el registro en la API.");
+                    return;
+                }
+
+                var cliente = clientes.FirstOrDefault(c =>
+                    c.Id == registro.IdCliente);
+
+                // Recuperar el despacho actualizado de PostgreSQL.
+                var despacho = await _httpClient
+                    .GetFromJsonAsync<DespachoApi>(
+                        $"api/despachos/{seleccionado.DespachoId.Value}");
+
+                if (despacho == null)
+                {
+                    Aviso("No se encontró el despacho.");
+                    return;
+                }
+
+                var detallesPdf = new List<DespachoPdfDetalle>();
+
+                foreach (var detalle in despacho.Detalles)
+                {
+                    bool componente =
+                        detalle.InventarioRepuestoId.HasValue;
+
+                    int catalogoId = componente
+                        ? detalle.InventarioRepuestoId!.Value
+                        : detalle.ServicioId ?? 0;
+
+                    var catalogo = componente
+                        ? componentes.FirstOrDefault(x =>
+                            x.Id == catalogoId)
+                        : servicios.FirstOrDefault(x =>
+                            x.Id == catalogoId);
+
+                    decimal unitario = detalle.Cantidad > 0
+                        ? detalle.Valor / detalle.Cantidad
+                        : 0;
+
+                    detallesPdf.Add(new DespachoPdfDetalle
+                    {
+                        Descripcion = catalogo?.Nombre ??
+                            $"Elemento #{catalogoId}",
+
+                        Tipo = componente
+                            ? "Repuesto"
+                            : "Servicio",
+
+                        Cantidad = detalle.Cantidad,
+                        ValorUnitario = unitario,
+                        Subtotal = detalle.Valor
+                    });
+                }
+
+                var datosPdf = new DespachoPdfDatos
+                {
+                    IdDespacho = despacho.Id,
+                    IdRegistro = registro.Id,
+
+                    Cliente = cliente?.Nombre ??
+                        seleccionado.Cliente,
+
+                    Telefono = cliente?.Telefono ?? "",
+
+                    TipoEquipo = registro.Tipo,
+                    Marca = registro.Marca ?? "",
+                    Modelo = registro.Modelo ?? "",
+                    Serie = registro.Serie,
+
+                    FechaIngreso = registro.FechaRecepcion,
+                    FechaDespacho = despacho.FechaTermino,
+
+                    Observaciones = despacho.ObsRecom ?? "",
+
+                    Detalles = detallesPdf,
+                    Total = despacho.ValorTotal
+                };
+
+                // Elegir dónde guardar.
+                var guardar = new SaveFileDialog
+                {
+                    Title = "Guardar guía de despacho KerFix",
+                    Filter = "Documento PDF (*.pdf)|*.pdf",
+                    DefaultExt = ".pdf",
+                    AddExtension = true,
+                    FileName = $"KerFix_Despacho_D-{despacho.Id:0000}.pdf",
+                    OverwritePrompt = true
+                };
+
+                if (guardar.ShowDialog() != true)
+                    return;
+
+                // Generar el archivo.
+                await Task.Run(() =>
+                    DespachoPdfService.Generar(
+                        datosPdf,
+                        guardar.FileName));
+
+                MessageBox.Show(
+                    $"PDF generado correctamente.\n\n{guardar.FileName}",
+                    "KerFix",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"No se pudo generar el PDF:\n\n{ex.Message}",
+                    "KerFix",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
 
         private void Aviso(string mensaje)
         {
             MessageBox.Show(
                 mensaje,
-                "KerFix Manager",
+                "KerFix",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
     }
 
     // ========================================
-    // MODELOS TEMPORALES
+    // MODELOS DE LA INTERFAZ
     // ========================================
 
     public class DespachoDemo
     {
         public int RegistroId { get; set; }
+        public int? DespachoId { get; set; }
+
         public string Cliente { get; set; } = "";
         public string Equipo { get; set; } = "";
+        public string EstadoRegistro { get; set; } = "";
 
         public DateTime FechaIngreso { get; set; }
         public DateTime? FechaTermino { get; set; }
 
         public bool Preparado { get; set; }
+
         public string Observaciones { get; set; } = "";
+
+        public decimal ValorTotalGuardado { get; set; }
 
         public List<DetalleDespachoDemo> Detalles { get; set; } = new();
 
-        public string RegistroTexto => $"R-{RegistroId:0000}";
+        public string RegistroTexto =>
+            $"R-{RegistroId:0000}";
 
         public string Situacion =>
             Preparado ? "Preparado" : "Por preparar";
 
-        public decimal Total => Detalles.Sum(d => d.Subtotal);
+        public decimal Total =>
+            Preparado
+                ? ValorTotalGuardado
+                : Detalles.Sum(d => d.Subtotal);
 
         public string TotalTexto =>
             Preparado
-                ? "$" + Total.ToString("N0", CulturaPrecio)
+                ? "$" + Total.ToString(
+                    "N0", CultureInfo.GetCultureInfo("es-CL"))
                 : "—";
-
-        private static readonly CultureInfo CulturaPrecio =
-            CultureInfo.GetCultureInfo("es-CL");
     }
 
     public class DetalleDespachoDemo
     {
         public string Tipo { get; set; } = "";
         public int CatalogoId { get; set; }
+
         public string Descripcion { get; set; } = "";
+
         public int Cantidad { get; set; }
         public decimal ValorUnitario { get; set; }
 
-        public decimal Subtotal => Cantidad * ValorUnitario;
+        public decimal Subtotal =>
+            Cantidad * ValorUnitario;
 
         public string SubtotalTexto =>
             "$" + Subtotal.ToString(
@@ -734,7 +998,57 @@ namespace KerfixDesktop
     public class CatalogoDespachoDemo
     {
         public int Id { get; set; }
+
         public string Nombre { get; set; } = "";
+
+        public decimal Valor { get; set; }
+
+        public int CantidadDisponible { get; set; }
+    }
+
+    // ========================================
+    // MODELOS DE LA API
+    // ========================================
+
+    public class DespachoApi
+    {
+        public int Id { get; set; }
+        public int RegistroId { get; set; }
+
+        public DateTime FechaTermino { get; set; }
+
+        public string? ObsRecom { get; set; }
+        public decimal ValorTotal { get; set; }
+
+        public List<DetalleDespachoApi> Detalles { get; set; } = new();
+    }
+
+    public class DetalleDespachoApi
+    {
+        public int Id { get; set; }
+        public int DespachoId { get; set; }
+
+        public int? InventarioRepuestoId { get; set; }
+        public int? ServicioId { get; set; }
+
+        public int Cantidad { get; set; }
+        public decimal Valor { get; set; }
+    }
+
+    public class DetalleDespachoRequest
+    {
+        public int? InventarioRepuestoId { get; set; }
+        public int? ServicioId { get; set; }
+        public int Cantidad { get; set; }
+    }
+
+    public class ServicioDespachoApi
+    {
+        public int Id { get; set; }
+
+        public string Tipo { get; set; } = "";
+        public string Descripcion { get; set; } = "";
+
         public decimal Valor { get; set; }
     }
 }
