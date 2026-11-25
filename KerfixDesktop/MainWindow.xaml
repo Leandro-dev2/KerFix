@@ -147,6 +147,7 @@
                            HorizontalAlignment="Center"/>
                 </StackPanel>
 
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
 
                     <Button Content="⌂   Inicio"
@@ -180,7 +181,18 @@
                             Style="{StaticResource MenuButton}"
                             Click="Servicios_Click"/>
 
+                    <Button x:Name="BtnIngresos"
+                            Content="$   Ingresos"
+                            Style="{StaticResource MenuButton}"
+                            Click="Ingresos_Click"/>
+
+                    <Button x:Name="BtnVenta"
+                            Content="🛒   Venta"
+                            Style="{StaticResource MenuButton}"
+                            Click="Venta_Click"/>
+
                 </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
@@ -464,6 +476,13 @@
             x:Name="PanelDespachos"
             Grid.Column="1"
             Visibility="Collapsed"/>
+
+        <local:IngresosView
+            x:Name="PanelIngresos"
+            Grid.Column="1"
+            Visibility="Collapsed"/>
+
+        <local:VentaView x:Name="PanelVenta" Grid.Column="1" Visibility="Collapsed"/>
 
     </Grid>
 </Window>

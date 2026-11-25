@@ -1,0 +1,94 @@
+<UserControl x:Class="KerfixDesktop.ProductosVentaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI" MinHeight="450">
+    <UserControl.Resources>
+        <Style x:Key="Tarjeta" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderBrush" Value="#DCE4F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="18"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="Margin" Value="0,6,0,14"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Height" Value="39"/>
+            <Setter Property="Background" Value="#0866CC"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.5*" MinWidth="300"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*" MinWidth="250"/>
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Tarjeta}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Nuevo producto" Width="140" Click="Nuevo_Click"/>
+                    <TextBlock Text="Productos para venta" FontSize="19" FontWeight="Bold"
+                               Foreground="#122244" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBox x:Name="TxtBuscar" Grid.Row="1" ToolTip="Buscar productos"
+                         TextChanged="Buscar_Cambiado"/>
+                <DataGrid x:Name="TablaProductos" Grid.Row="2" MinHeight="300"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#E2E8F0"
+                          AlternatingRowBackground="#F8FAFC" BorderBrush="#DCE3EC" RowHeight="45"
+                          ColumnHeaderHeight="42" Background="White">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding Nombre}" Width="*" MinWidth="100"/>
+                        <DataGridTextColumn Header="Stock" Binding="{Binding Cantidad}" Width="60"/>
+                        <DataGridTextColumn Header="Precio" Binding="{Binding Precio, StringFormat={}{0:N0} CLP, ConverterCulture=es-CL}" Width="95"/>
+                        <DataGridTemplateColumn Header="Acciones" Width="95">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Content="✎" ToolTip="Editar producto" Width="34" Height="32"
+                                                Margin="0,0,6,0" Tag="{Binding}" Click="Editar_Click"/>
+                                        <Button Content="✕" ToolTip="Eliminar producto" Width="34" Height="32"
+                                                Background="#DC3545" Tag="{Binding}" Click="Eliminar_Click"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource Tarjeta}">
+            <StackPanel>
+                <TextBlock x:Name="TxtTitulo" Text="Nuevo producto" FontSize="20" FontWeight="Bold"
+                           Foreground="#122244" Margin="0,0,0,20"/>
+                <TextBlock Text="Nombre" Foreground="#64748B"/>
+                <TextBox x:Name="TxtNombre" MaxLength="200"/>
+                <TextBlock Text="Descripción (opcional)" Foreground="#64748B"/>
+                <TextBox x:Name="TxtDescripcion" MaxLength="1000" TextWrapping="Wrap"
+                         AcceptsReturn="True" Height="64" VerticalScrollBarVisibility="Auto"/>
+                <TextBlock Text="Cantidad disponible" Foreground="#64748B"/>
+                <TextBox x:Name="TxtStock" Text="0"/>
+                <TextBlock Text="Precio de venta (CLP)" Foreground="#64748B"/>
+                <TextBox x:Name="TxtPrecio" ToolTip="Ejemplo: 15000 o 15000,50"/>
+                <Button x:Name="BtnGuardar" Content="Guardar producto" Click="Guardar_Click"/>
+                <Button Content="Cancelar" Background="#E1ECFF" Foreground="#0866CC"
+                        Margin="0,10,0,0" Click="Nuevo_Click"/>
+                <TextBlock x:Name="TxtEstado" TextWrapping="Wrap" Foreground="#64748B" Margin="0,14,0,0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

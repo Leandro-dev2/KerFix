@@ -339,6 +339,8 @@ namespace KerfixDesktop
             PanelNuevoRegistro.Visibility = Visibility.Collapsed;
             PanelServicios.Visibility = Visibility.Collapsed;
             PanelDespachos.Visibility = Visibility.Collapsed;
+            PanelIngresos.Visibility = Visibility.Collapsed;
+            PanelVenta.Visibility = Visibility.Collapsed;
         }
 
         // ========================================
@@ -353,6 +355,8 @@ namespace KerfixDesktop
             BtnDespachos.Background = Brushes.Transparent;
             BtnInventario.Background = Brushes.Transparent;
             BtnServicios.Background = Brushes.Transparent;
+            BtnIngresos.Background = Brushes.Transparent;
+            BtnVenta.Background = Brushes.Transparent;
 
             switch (seccion)
             {
@@ -378,6 +382,14 @@ namespace KerfixDesktop
 
                 case "Servicios":
                     BtnServicios.Background = colorSeleccionado;
+                    break;
+
+                case "Ingresos":
+                    BtnIngresos.Background = colorSeleccionado;
+                    break;
+
+                case "Venta":
+                    BtnVenta.Background = colorSeleccionado;
                     break;
             }
         }
@@ -602,6 +614,27 @@ namespace KerfixDesktop
         // ========================================
         // COMPATIBILIDAD
         // ========================================
+
+        private async void Ingresos_Click(object sender, RoutedEventArgs e)
+        {
+            OcultarPaneles();
+            PanelIngresos.Visibility = Visibility.Visible;
+            SeleccionarMenu("Ingresos");
+            await PanelIngresos.RecargarIngresosAsync();
+        }
+
+        private async void Venta_Click(object sender, RoutedEventArgs e)
+        {
+            OcultarPaneles();
+            PanelVenta.Visibility = Visibility.Visible;
+            SeleccionarMenu("Venta");
+            try { await PanelVenta.RecargarAsync(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudieron cargar los productos y ventas.\n{ex.Message}",
+                    "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
         private void Button_Click(
             object sender,

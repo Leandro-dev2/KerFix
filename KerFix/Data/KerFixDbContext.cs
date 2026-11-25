@@ -18,10 +18,18 @@ namespace KerFix.Data
         public DbSet<DespachoDetalle> DespachoDetalles { get; set; }
         public DbSet<InventarioRepuesto> InventarioRepuestos { get; set; }
         public DbSet<Servicio> Servicios { get; set; }
+        public DbSet<ProductoVenta> ProductosVenta { get; set; }
+        public DbSet<Venta> Ventas { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Venta>().HasIndex(v => v.SolicitudId).IsUnique();
+            modelBuilder.Entity<Venta>().HasOne<ProductoVenta>().WithMany()
+                .HasForeignKey(v => v.ProductoVentaId).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<Venta>().HasOne<InventarioRepuesto>().WithMany()
+                .HasForeignKey(v => v.InventarioRepuestoId).OnDelete(DeleteBehavior.SetNull);
 
             // TABLA CLIENTES
             modelBuilder.Entity<Cliente>(entity =>

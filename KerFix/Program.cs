@@ -42,8 +42,9 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider
         .GetRequiredService<KerFixDbContext>();
 
-    if (db.Database.CanConnect())
+    if (await db.Database.CanConnectAsync())
     {
+        await VentasSchema.AplicarAsync(db);
         Console.WriteLine("KerFix: PostgreSQL conectado correctamente");
     }
     else

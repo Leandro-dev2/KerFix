@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="KerfixDesktop.InventarioView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:KerfixDesktop"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
@@ -80,7 +81,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0"
+                <Button x:Name="BtnRepuestos" Grid.Column="0"
                         Content="▣   Repuestos"
                         Style="{StaticResource BotonPestana}"
                         Background="#0866CC"
@@ -88,7 +89,7 @@
                         BorderBrush="#0866CC"
                         Click="BtnRepuestos_Click"/>
 
-                <Button Grid.Column="2"
+                <Button x:Name="BtnVentas" Grid.Column="2"
                         Content="🛒   Ventas"
                         Style="{StaticResource BotonPestana}"
                         Background="White"
@@ -98,7 +99,7 @@
             </Grid>
 
             <!-- TOTAL DE REPUESTOS -->
-            <Border Grid.Row="2"
+            <Border x:Name="ResumenRepuestos" Grid.Row="2"
                     Style="{StaticResource TarjetaInventario}"
                     Background="#E1ECFF"
                     Margin="0,0,0,25"
@@ -121,7 +122,7 @@
             </Border>
 
             <!-- BUSCADOR, FILTRO Y NUEVO REPUESTO -->
-            <Grid Grid.Row="3"
+            <Grid x:Name="FiltrosRepuestos" Grid.Row="3"
                   Margin="0,0,0,25">
 
                 <Grid.ColumnDefinitions>
@@ -195,7 +196,7 @@
             </Grid>
 
             <!-- TABLA DE INVENTARIO -->
-            <Border Grid.Row="4"
+            <Border x:Name="ListaRepuestos" Grid.Row="4"
                     Style="{StaticResource TarjetaInventario}"
                     Padding="15"
                     MinHeight="380">
@@ -324,6 +325,8 @@
 
             </Border>
 
+            <local:ProductosVentaView x:Name="PanelProductosVenta"
+                                     Grid.Row="2" Grid.RowSpan="3" Visibility="Collapsed"/>
         </Grid>
 
     </ScrollViewer>

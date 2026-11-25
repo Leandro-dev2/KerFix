@@ -710,26 +710,20 @@ namespace KerfixDesktop.Services
         }
 
         // ========================================
-        // LOGO FÍSICO
+        // LOGO INCRUSTADO
         // ========================================
 
-        private static byte[]? ObtenerLogo()
+        private static byte[] ObtenerLogo()
         {
-            string carpeta = AppContext.BaseDirectory;
+            var recurso = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/KerfixDesktop;component/Images/logo.png"))
+                ?? throw new InvalidOperationException(
+                    "No se encontró el logo original de KerFix en los recursos.");
 
-            string[] rutas =
-            {
-                Path.Combine(carpeta, "logo.png"),
-                Path.Combine(carpeta, "Images", "logo.png")
-            };
-
-            foreach (string ruta in rutas)
-            {
-                if (File.Exists(ruta))
-                    return File.ReadAllBytes(ruta);
-            }
-
-            return null;
+            using var origen = recurso.Stream;
+            using var destino = new MemoryStream();
+            origen.CopyTo(destino);
+            return destino.ToArray();
         }
     }
 }

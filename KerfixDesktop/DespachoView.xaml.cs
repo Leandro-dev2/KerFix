@@ -441,6 +441,7 @@ namespace KerfixDesktop
 
                 BtnPrepararEditar.IsEnabled = false;
                 BtnGenerarPdf.IsEnabled = false;
+                BtnEliminarDespacho.IsEnabled = false;
 
                 return;
             }
@@ -482,6 +483,7 @@ namespace KerfixDesktop
             BtnPrepararEditar.IsEnabled = true;
 
             BtnGenerarPdf.IsEnabled = despachoActual.Preparado;
+            BtnEliminarDespacho.IsEnabled = despachoActual.Preparado && !guardando;
 
             BtnGenerarPdf.Opacity =
                 despachoActual.Preparado ? 1.0 : 0.5;
@@ -762,6 +764,46 @@ namespace KerfixDesktop
             finally
             {
                 guardando = false;
+            }
+        }
+
+        private async void EliminarDespacho_Click(object sender, RoutedEventArgs e)
+        {
+            if (guardando || despachoActual?.DespachoId is not int id)
+                return;
+
+            if (MessageBox.Show(
+                $"¿Eliminar el despacho D-{id:0000} de {despachoActual.Cliente}?\n\n" +
+                "Se devolverán sus repuestos al inventario y el registro quedará disponible para preparar nuevamente.",
+                "Eliminar despacho", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            guardando = true;
+            IsEnabled = false;
+            BtnEliminarDespacho.IsEnabled = false;
+            BtnPrepararEditar.IsEnabled = false;
+            BtnGenerarPdf.IsEnabled = false;
+            try
+            {
+                using var respuesta = await _httpClient.DeleteAsync($"api/despachos/{id}");
+                if (!respuesta.IsSuccessStatusCode)
+                    throw new InvalidOperationException(await respuesta.Content.ReadAsStringAsync());
+
+                await RecargarDespachosAsync();
+                MessageBox.Show("Despacho eliminado y repuestos devueltos al inventario.",
+                    "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo completar la eliminación o actualizar la lista.\n{ex.Message}",
+                    "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                guardando = false;
+                IsEnabled = true;
+                MostrarSeleccionado();
             }
         }
 

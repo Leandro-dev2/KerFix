@@ -18,10 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Images\logo.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <Resource Include="Images\logo.png" />
     <Content Include="KerFix.ico.ico" />
   </ItemGroup>
+
+  <Import Project="Build\NativeResources.targets" />
 
 </Project>

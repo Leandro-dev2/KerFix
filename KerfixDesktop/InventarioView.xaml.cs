@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
 using KerfixDesktop.Services;
 
 namespace KerfixDesktop
@@ -21,6 +22,7 @@ namespace KerfixDesktop
         private ICollectionView vistaRepuestos;
 
         private string categoriaActual = "Todo";
+        private bool mostrandoVentas;
 
         public event EventHandler? SolicitarNuevoRepuesto;
         public event Action<Repuesto>? SolicitarEditarRepuesto;
@@ -68,6 +70,12 @@ namespace KerfixDesktop
 
         public async Task RecargarInventarioAsync()
         {
+            if (mostrandoVentas)
+            {
+                await PanelProductosVenta.RecargarAsync();
+                return;
+            }
+
             var datos =
                 await _inventarioApiService.ObtenerRepuestosAsync();
 
@@ -213,19 +221,43 @@ namespace KerfixDesktop
         }
 
         // PESTAÑAS
-        private void BtnRepuestos_Click(
+        private async void BtnRepuestos_Click(
             object sender, RoutedEventArgs e)
         {
+            MostrarPestana(false);
+            await RecargarPestanaAsync();
         }
 
-        private void BtnVentas_Click(
+        private async void BtnVentas_Click(
             object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(
-                "El módulo de ventas se implementará más adelante.",
-                "KerFix Manager",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            MostrarPestana(true);
+            await RecargarPestanaAsync();
+        }
+
+        private void MostrarPestana(bool ventas)
+        {
+            mostrandoVentas = ventas;
+            ResumenRepuestos.Visibility = ventas ? Visibility.Collapsed : Visibility.Visible;
+            FiltrosRepuestos.Visibility = ResumenRepuestos.Visibility;
+            ListaRepuestos.Visibility = ResumenRepuestos.Visibility;
+            PanelProductosVenta.Visibility = ventas ? Visibility.Visible : Visibility.Collapsed;
+            var azul = new SolidColorBrush(Color.FromRgb(8, 102, 204));
+            var oscuro = new SolidColorBrush(Color.FromRgb(18, 34, 68));
+            BtnVentas.Background = ventas ? azul : Brushes.White;
+            BtnVentas.Foreground = ventas ? Brushes.White : oscuro;
+            BtnRepuestos.Background = ventas ? Brushes.White : azul;
+            BtnRepuestos.Foreground = ventas ? oscuro : Brushes.White;
+        }
+
+        private async Task RecargarPestanaAsync()
+        {
+            try { await RecargarInventarioAsync(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo actualizar el inventario.\n{ex.Message}",
+                    "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         // NUEVO REPUESTO

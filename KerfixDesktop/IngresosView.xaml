@@ -1,0 +1,108 @@
+<UserControl x:Class="KerfixDesktop.IngresosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#F1F5F9" FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <Style x:Key="Tarjeta" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DCE4F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18"/>
+        </Style>
+        <Style x:Key="Monto" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#122244"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="24,20,24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,22">
+            <TextBlock Text="Ingresos" FontSize="29" FontWeight="Bold" Foreground="#122244"/>
+            <TextBlock Text="Totales de despachos y ventas por fecha"
+                       FontSize="15" Foreground="#64748B" Margin="0,4,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource Tarjeta}" Margin="0,0,0,18">
+            <WrapPanel VerticalAlignment="Center">
+                <StackPanel Margin="0,0,18,0">
+                    <TextBlock Text="Ver por" Foreground="#64748B" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="CmbPeriodo" Width="140" Height="36"
+                              SelectedIndex="0" SelectionChanged="Filtro_Cambiado">
+                        <ComboBoxItem Content="Día"/>
+                        <ComboBoxItem Content="Semana"/>
+                        <ComboBoxItem Content="Mes"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,18,0">
+                    <TextBlock Text="Fecha de referencia" Foreground="#64748B" Margin="0,0,0,6"/>
+                    <DatePicker x:Name="FechaReferencia" Width="180" Height="36"
+                                DisplayDateStart="1900-01-01" DisplayDateEnd="9998-12-31"
+                                SelectedDateFormat="Short" SelectedDateChanged="Filtro_Cambiado"
+                                ToolTip="Selecciona una fecha del día, semana o mes que deseas consultar."/>
+                </StackPanel>
+                <Button x:Name="BtnActualizar" Content="Actualizar" Width="120" Height="36"
+                        Margin="0,22,0,0" Background="#0866CC" Foreground="White"
+                        FontWeight="SemiBold" BorderThickness="0" Cursor="Hand"
+                        Click="Actualizar_Click"/>
+            </WrapPanel>
+        </Border>
+        <Grid Grid.Row="2" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Tarjeta}" Background="#E1ECFF">
+                <StackPanel>
+                    <TextBlock Text="Día seleccionado" Foreground="#253650"/>
+                    <TextBlock x:Name="TxtDia" Text="—" Style="{StaticResource Monto}"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Tarjeta}" Background="#E6F5EC">
+                <StackPanel>
+                    <TextBlock Text="Semana de la fecha" Foreground="#253650"/>
+                    <TextBlock x:Name="TxtSemana" Text="—" Style="{StaticResource Monto}"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Style="{StaticResource Tarjeta}">
+                <StackPanel>
+                    <TextBlock Text="Mes de la fecha" Foreground="#253650"/>
+                    <TextBlock x:Name="TxtMes" Text="—" Style="{StaticResource Monto}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <StackPanel Grid.Row="3" Margin="0,0,0,12">
+            <TextBlock x:Name="TxtPeriodo" FontSize="17" FontWeight="SemiBold"
+                       Foreground="#122244" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TxtEstado" Foreground="#64748B" Margin="0,6,0,0"
+                       TextWrapping="Wrap"/>
+        </StackPanel>
+        <Border Grid.Row="4" Style="{StaticResource Tarjeta}">
+            <DataGrid x:Name="TablaIngresos" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="42"
+                      ColumnHeaderHeight="42" Background="White" BorderThickness="0"
+                      AlternatingRowBackground="#F3F7FC" Foreground="#263247"
+                      FontSize="14" SelectionMode="Single">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaTexto}" Width="2*"
+                                        SortMemberPath="Fecha"/>
+                    <DataGridTextColumn Header="Despachos" Binding="{Binding CantidadDespachos}" Width="*"/>
+                    <DataGridTextColumn Header="Ventas" Binding="{Binding CantidadVentas}" Width="*"/>
+                    <DataGridTextColumn Header="Ingresos" Binding="{Binding TotalTexto}" Width="*"
+                                        SortMemberPath="Total"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </Grid>
+</UserControl>
