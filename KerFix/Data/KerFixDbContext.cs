@@ -20,12 +20,19 @@ namespace KerFix.Data
         public DbSet<Servicio> Servicios { get; set; }
         public DbSet<ProductoVenta> ProductosVenta { get; set; }
         public DbSet<Venta> Ventas { get; set; }
+        public DbSet<DevolucionVenta> DevolucionesVenta { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
+            // El costo es obligatorio al guardar, pero los productos anteriores pueden estar pendientes.
+            modelBuilder.Entity<ProductoVenta>().Property(p => p.PrecioCompra).IsRequired(false);
+
             modelBuilder.Entity<Venta>().HasIndex(v => v.SolicitudId).IsUnique();
+            modelBuilder.Entity<DevolucionVenta>().HasIndex(d => d.SolicitudId).IsUnique();
+            modelBuilder.Entity<DevolucionVenta>().HasOne<Venta>().WithOne(v => v.Devolucion)
+                .HasForeignKey<DevolucionVenta>(d => d.VentaId).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<Venta>().HasOne<ProductoVenta>().WithMany()
                 .HasForeignKey(v => v.ProductoVentaId).OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<Venta>().HasOne<InventarioRepuesto>().WithMany()
@@ -65,6 +72,7 @@ namespace KerFix.Data
                 entity.Property(e => e.Especificacion).HasColumnName("especificacion");
                 entity.Property(e => e.Capacidad).HasColumnName("capacidad");
                 entity.Property(e => e.Precio).HasColumnName("precio");
+                entity.Property(e => e.PrecioCompra).HasColumnName("precio_compra").HasPrecision(18, 2);
                 entity.Property(e => e.Cantidad).HasColumnName("cantidad");
             });
 
@@ -104,6 +112,10 @@ namespace KerFix.Data
 
                 entity.Property(e => e.ObsRecom).HasColumnName("obs_recom");
                 entity.Property(e => e.ValorTotal).HasColumnName("valor_total");
+                entity.Property(e => e.DescuentoTipo).HasColumnName("descuento_tipo");
+                entity.Property(e => e.DescuentoValor).HasColumnName("descuento_valor");
+                entity.Property(e => e.DescuentoMonto).HasColumnName("descuento_monto");
+                entity.Property(e => e.MotivoDescuento).HasColumnName("motivo_descuento");
 
                 entity.HasOne<Registro>()
                     .WithMany()
@@ -122,6 +134,7 @@ namespace KerFix.Data
                 entity.Property(e => e.ServicioId).HasColumnName("servicio_id");
                 entity.Property(e => e.Cantidad).HasColumnName("cantidad");
                 entity.Property(e => e.Valor).HasColumnName("valor");
+                entity.Property(e => e.Descripcion).HasColumnName("descripcion");
 
                 entity.HasOne<Despacho>()
                     .WithMany()

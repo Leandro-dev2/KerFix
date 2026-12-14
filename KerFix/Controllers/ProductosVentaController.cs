@@ -27,7 +27,8 @@ public class ProductosVentaController(KerFixDbContext context) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Crear(ProductoVenta datos)
     {
-        if (string.IsNullOrWhiteSpace(datos.Nombre))
+        if (string.IsNullOrWhiteSpace(datos.Nombre) || datos.PrecioCompra == null ||
+            decimal.Round(datos.Precio, 2) != datos.Precio || decimal.Round(datos.PrecioCompra.Value, 2) != datos.PrecioCompra)
             return BadRequest("Ingresa el nombre del producto.");
 
         var producto = new ProductoVenta
@@ -35,7 +36,8 @@ public class ProductosVentaController(KerFixDbContext context) : ControllerBase
             Nombre = datos.Nombre.Trim(),
             Descripcion = datos.Descripcion.Trim(),
             Cantidad = datos.Cantidad,
-            Precio = datos.Precio
+            Precio = datos.Precio,
+            PrecioCompra = datos.PrecioCompra
         };
         context.ProductosVenta.Add(producto);
         await context.SaveChangesAsync();
@@ -45,7 +47,8 @@ public class ProductosVentaController(KerFixDbContext context) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Editar(int id, ProductoVenta datos)
     {
-        if (string.IsNullOrWhiteSpace(datos.Nombre))
+        if (string.IsNullOrWhiteSpace(datos.Nombre) || datos.PrecioCompra == null ||
+            decimal.Round(datos.Precio, 2) != datos.Precio || decimal.Round(datos.PrecioCompra.Value, 2) != datos.PrecioCompra)
             return BadRequest("Ingresa el nombre del producto.");
 
         int actualizados = await context.ProductosVenta.Where(p => p.Id == id && p.Activo)
@@ -53,7 +56,8 @@ public class ProductosVentaController(KerFixDbContext context) : ControllerBase
                 .SetProperty(p => p.Nombre, datos.Nombre.Trim())
                 .SetProperty(p => p.Descripcion, datos.Descripcion.Trim())
                 .SetProperty(p => p.Cantidad, datos.Cantidad)
-                .SetProperty(p => p.Precio, datos.Precio));
+                .SetProperty(p => p.Precio, datos.Precio)
+                .SetProperty(p => p.PrecioCompra, datos.PrecioCompra));
         return actualizados == 0 ? NotFound("Producto no encontrado.") : NoContent();
     }
 

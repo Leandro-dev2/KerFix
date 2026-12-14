@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -88,5 +88,6 @@ namespace KerfixDesktop.Services
 
         public int Cantidad { get; set; }
         public decimal Precio { get; set; }
+        public decimal? PrecioCompra { get; set; }
     }
 }

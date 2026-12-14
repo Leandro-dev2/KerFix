@@ -31,6 +31,11 @@ namespace KerFix.Controllers
                     d.FechaTermino,
                     d.ObsRecom,
                     d.ValorTotal,
+                    Subtotal = d.ValorTotal + d.DescuentoMonto,
+                    d.DescuentoTipo,
+                    d.DescuentoValor,
+                    d.DescuentoMonto,
+                    d.MotivoDescuento,
                     Detalles = _context.DespachoDetalles
                         .Where(det => det.DespachoId == d.Id)
                         .ToList()
@@ -54,6 +59,11 @@ namespace KerFix.Controllers
                     d.FechaTermino,
                     d.ObsRecom,
                     d.ValorTotal,
+                    Subtotal = d.ValorTotal + d.DescuentoMonto,
+                    d.DescuentoTipo,
+                    d.DescuentoValor,
+                    d.DescuentoMonto,
+                    d.MotivoDescuento,
                     Detalles = _context.DespachoDetalles
                         .Where(det => det.DespachoId == d.Id)
                         .ToList()
@@ -114,8 +124,9 @@ namespace KerFix.Controllers
                 _context.Despachos.Add(despacho);
                 await _context.SaveChangesAsync();
 
-                despacho.ValorTotal =
-                    await AgregarDetalles(despacho.Id, datos.Detalles);
+                decimal subtotal = await AgregarDetalles(despacho.Id, datos.Detalles);
+                AplicarDescuento(despacho, subtotal, datos.DescuentoTipo ?? "Ninguno",
+                    datos.DescuentoValor ?? 0, datos.MotivoDescuento);
 
                 // El registro ya está completado.
                 // No necesitamos cambiar su estado.
@@ -193,8 +204,11 @@ namespace KerFix.Controllers
 
                 despacho.ObsRecom = datos.ObsRecom;
 
-                despacho.ValorTotal =
-                    await AgregarDetalles(id, datos.Detalles);
+                decimal subtotal = await AgregarDetalles(id, datos.Detalles);
+                AplicarDescuento(despacho, subtotal,
+                    datos.DescuentoTipo ?? despacho.DescuentoTipo,
+                    datos.DescuentoValor ?? despacho.DescuentoValor,
+                    datos.DescuentoTipo == null ? despacho.MotivoDescuento : datos.MotivoDescuento);
 
                 await _context.SaveChangesAsync();
                 await transaccion.CommitAsync();
@@ -274,6 +288,9 @@ namespace KerFix.Controllers
             {
                 if (item.Cantidad <= 0)
                     return "La cantidad debe ser mayor a cero";
+                if (item.ValorUnitario is decimal precio &&
+                    (precio < 0 || precio > 9999999999999999.99m || decimal.Round(precio, 2) != precio))
+                    return "El valor unitario debe ser positivo o cero y tener hasta dos decimales.";
 
                 bool tieneRepuesto =
                     item.InventarioRepuestoId.HasValue;
@@ -281,11 +298,12 @@ namespace KerFix.Controllers
                 bool tieneServicio =
                     item.ServicioId.HasValue;
 
-                if (tieneRepuesto == tieneServicio)
-                {
-                    return "Cada detalle debe indicar " +
-                           "un servicio o un repuesto";
-                }
+                if (tieneRepuesto && tieneServicio)
+                    return "Cada detalle debe indicar un solo origen.";
+                if (!tieneRepuesto && !tieneServicio &&
+                    (string.IsNullOrWhiteSpace(item.Descripcion) || item.Descripcion.Trim().Length > 200 ||
+                     item.ValorUnitario == null))
+                    return "El cargo personalizado requiere una descripción de hasta 200 caracteres y un valor.";
             }
 
             return null;
@@ -318,7 +336,7 @@ namespace KerFix.Controllers
                     precio = repuesto.Precio;
                     repuesto.Cantidad -= item.Cantidad;
                 }
-                else
+                else if (item.ServicioId.HasValue)
                 {
                     var servicio = await _context.Servicios
                         .FindAsync(item.ServicioId!.Value);
@@ -329,8 +347,15 @@ namespace KerFix.Controllers
 
                     precio = servicio.Valor;
                 }
+                else
+                {
+                    precio = item.ValorUnitario!.Value;
+                }
 
+                precio = item.ValorUnitario ?? precio;
                 decimal subtotal = precio * item.Cantidad;
+                if (subtotal > 9999999999999999.99m || total + subtotal > 9999999999999999.99m)
+                    throw new ArgumentException("El subtotal supera el máximo permitido.");
 
                 _context.DespachoDetalles.Add(
                     new DespachoDetalle
@@ -339,7 +364,9 @@ namespace KerFix.Controllers
                         InventarioRepuestoId = item.InventarioRepuestoId,
                         ServicioId = item.ServicioId,
                         Cantidad = item.Cantidad,
-                        Valor = subtotal
+                        Valor = subtotal,
+                        Descripcion = !item.ServicioId.HasValue && !item.InventarioRepuestoId.HasValue
+                            ? item.Descripcion!.Trim() : null
                     });
 
                 total += subtotal;
@@ -349,6 +376,33 @@ namespace KerFix.Controllers
         }
 
         // RESTAURAR INVENTARIO
+        private static void AplicarDescuento(Despacho despacho, decimal subtotal,
+            string tipo, decimal valor, string? motivo)
+        {
+            if (tipo is not ("Ninguno" or "Monto" or "Porcentaje") ||
+                valor < 0 || valor > 9999999999999999.99m || decimal.Round(valor, 2) != valor)
+                throw new ArgumentException("El descuento no es válido.");
+            if ((tipo == "Ninguno" && valor != 0) || (tipo == "Porcentaje" && valor > 100))
+                throw new ArgumentException("El porcentaje debe estar entre cero y cien.");
+            if (motivo?.Trim().Length > 200)
+                throw new ArgumentException("El motivo del descuento admite hasta 200 caracteres.");
+
+            decimal monto = tipo switch
+            {
+                "Monto" => valor,
+                "Porcentaje" => decimal.Round(subtotal * valor / 100, 2, MidpointRounding.AwayFromZero),
+                _ => 0
+            };
+            if (monto > subtotal)
+                throw new ArgumentException("El descuento no puede superar el subtotal.");
+
+            despacho.DescuentoTipo = tipo;
+            despacho.DescuentoValor = valor;
+            despacho.DescuentoMonto = monto;
+            despacho.MotivoDescuento = monto > 0 ? motivo?.Trim() : null;
+            despacho.ValorTotal = subtotal - monto;
+        }
+
         private async Task DevolverInventario(
             List<DespachoDetalle> detalles)
         {
@@ -376,12 +430,18 @@ namespace KerFix.Controllers
             public int RegistroId { get; set; }
             public string? ObsRecom { get; set; }
             public List<DetalleRequest> Detalles { get; set; } = new();
+            public string? DescuentoTipo { get; set; }
+            public decimal? DescuentoValor { get; set; }
+            public string? MotivoDescuento { get; set; }
         }
 
         public class EditarDespachoRequest
         {
             public string? ObsRecom { get; set; }
             public List<DetalleRequest> Detalles { get; set; } = new();
+            public string? DescuentoTipo { get; set; }
+            public decimal? DescuentoValor { get; set; }
+            public string? MotivoDescuento { get; set; }
         }
 
         public class DetalleRequest
@@ -389,6 +449,8 @@ namespace KerFix.Controllers
             public int? InventarioRepuestoId { get; set; }
             public int? ServicioId { get; set; }
             public int Cantidad { get; set; }
+            public decimal? ValorUnitario { get; set; }
+            public string? Descripcion { get; set; }
         }
     }
 }

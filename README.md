@@ -2,6 +2,12 @@ KerFix Manager
 
 **Sistema de gestión para servicios técnicos de computadores.**
 
+### Versión 1.1.0 para Windows x64
+
+El inicio muestra las recepciones de los últimos 7 o 14 días y su estado actual. En ventanas estrechas, Servicios y Venta separan la lista y el formulario en pestañas.
+
+El inventario busca imágenes de referencia en Wikimedia Commons cuando reconoce una marca y un modelo en el nombre del producto o en el tipo y la especificación del repuesto. Solo envía la marca y el modelo detectados. Las miniaturas y los créditos se guardan durante 30 días en `%LOCALAPPDATA%\KerFix\Referencias`. Pasa el puntero sobre una foto para consultar su procedencia y licencia. Si no hay coincidencia o conexión, se muestra el icono de categoría.
+
 KerFix Manager es una aplicación de escritorio desarrollada para administrar clientes, equipos, servicios técnicos, repuestos y despachos desde una interfaz sencilla y organizada.
 
 Tecnologías utilizadas
@@ -61,4 +67,4 @@ dotnet publish KerFix/KerFix.csproj -c Release -r win-x64 --self-contained true 
 dotnet publish KerfixDesktop/KerfixDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o Publicacion-actualizada
 ```
 
-La configuración local de PostgreSQL se realiza mediante la conexión `ConnectionStrings:KerFixConnection`. Al iniciar, la API crea las tablas de productos y ventas cuando es necesario.
+La configuración local de PostgreSQL se realiza mediante la conexión `ConnectionStrings:KerFixConnection`. Conserva una copia de la configuración local antes de publicar. Al iniciar, la API aplica los ajustes de esquema para productos, ventas, devoluciones y despachos. Haz una copia de seguridad de la base antes del primer inicio de una versión nueva.

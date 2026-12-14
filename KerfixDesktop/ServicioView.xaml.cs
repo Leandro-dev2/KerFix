@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -260,6 +260,7 @@ namespace KerfixDesktop
             PanelDetalle.Visibility = Visibility.Collapsed;
             PanelFormulario.Visibility = Visibility.Visible;
 
+            Secciones.Mostrar(true);
             TxtNombreServicio.Focus();
         }
 
@@ -308,6 +309,7 @@ namespace KerfixDesktop
             PanelDetalle.Visibility = Visibility.Collapsed;
             PanelFormulario.Visibility = Visibility.Visible;
 
+            Secciones.Mostrar(true);
             TxtNombreServicio.Focus();
         }
 
@@ -404,7 +406,7 @@ namespace KerfixDesktop
 
                 MostrarDetalle();
 
-                MessageBox.Show(
+                Avisos.Show(
                     mensaje,
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -464,7 +466,7 @@ namespace KerfixDesktop
 
         private async Task EliminarServicioAsync(Servicio servicio)
         {
-            var respuesta = MessageBox.Show(
+            var respuesta = Avisos.Show(
                 $"¿Eliminar el servicio \"{servicio.Tipo}\"?\n\n" +
                 "Esta acción no se puede deshacer.",
                 "Confirmar eliminación",
@@ -483,7 +485,7 @@ namespace KerfixDesktop
 
                 MostrarDetalle();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Servicio eliminado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -503,7 +505,7 @@ namespace KerfixDesktop
 
         private void Aviso(string mensaje)
         {
-            MessageBox.Show(
+            Avisos.Show(
                 mensaje,
                 "KerFix Manager",
                 MessageBoxButton.OK,
@@ -512,7 +514,7 @@ namespace KerfixDesktop
 
         private void MostrarError(string mensaje, Exception ex)
         {
-            MessageBox.Show(
+            Avisos.Show(
                 $"{mensaje}\n\n{ex.Message}",
                 "KerFix Manager",
                 MessageBoxButton.OK,

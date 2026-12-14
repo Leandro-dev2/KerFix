@@ -31,6 +31,10 @@ namespace KerfixDesktop.Services
         public List<DespachoPdfDetalle> Detalles { get; set; } = new();
 
         public decimal Total { get; set; }
+        public string DescuentoTipo { get; set; } = "Ninguno";
+        public decimal DescuentoValor { get; set; }
+        public decimal DescuentoMonto { get; set; }
+        public string? MotivoDescuento { get; set; }
     }
 
     public class DespachoPdfDetalle
@@ -369,7 +373,7 @@ namespace KerfixDesktop.Services
 
                                     int numero = 1;
 
-                                    foreach (var detalle in datos.Detalles)
+                                    foreach (var detalle in datos.Detalles ?? new List<DespachoPdfDetalle>())
                                     {
                                         bool alternar = numero % 2 == 0;
 
@@ -412,6 +416,29 @@ namespace KerfixDesktop.Services
                                         numero++;
                                     }
                                 });
+
+                                if (datos.DescuentoMonto > 0)
+                                {
+                                    seccion.Item().PaddingTop(8).AlignRight().Width(225).Column(resumen =>
+                                    {
+                                        resumen.Spacing(5);
+                                        resumen.Item().Row(fila =>
+                                        {
+                                            fila.RelativeItem().Text("Subtotal:").Bold();
+                                            fila.RelativeItem().AlignRight().Text(Dinero(datos.Total + datos.DescuentoMonto));
+                                        });
+                                        resumen.Item().Row(fila =>
+                                        {
+                                            string etiqueta = datos.DescuentoTipo == "Porcentaje"
+                                                ? $"Descuento ({datos.DescuentoValor.ToString("0.##", Chile)}%):"
+                                                : "Descuento:";
+                                            fila.RelativeItem().Text(etiqueta).Bold();
+                                            fila.RelativeItem().AlignRight().Text("-" + Dinero(datos.DescuentoMonto));
+                                        });
+                                        if (!string.IsNullOrWhiteSpace(datos.MotivoDescuento))
+                                            resumen.Item().Text(datos.MotivoDescuento).FontSize(9).FontColor(Gris);
+                                    });
+                                }
 
                                 // TOTAL
                                 seccion.Item()
@@ -614,7 +641,7 @@ namespace KerfixDesktop.Services
 
         private static string Dinero(decimal valor)
         {
-            return "$" + valor.ToString("N0", Chile);
+            return "$" + valor.ToString(valor == decimal.Truncate(valor) ? "N0" : "N2", Chile);
         }
 
         // ========================================

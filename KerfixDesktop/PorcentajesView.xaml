@@ -1,0 +1,59 @@
+<UserControl xmlns:k="clr-namespace:KerfixDesktop"
+             x:Class="KerfixDesktop.PorcentajesView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:KerfixDesktop" FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <Style x:Key="Tarjeta" TargetType="Border" BasedOn="{StaticResource Superficie}"/>
+        <Style x:Key="Monto" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="28"/><Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource Tinta}"/><Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,18">
+            <WrapPanel>
+                <Button x:Name="BtnActualizar" DockPanel.Dock="Right" Content="Actualizar" Width="120" Height="36"
+                        Margin="16,22,0,0" Background="{StaticResource Azul}" Foreground="White" FontWeight="SemiBold"
+                        BorderThickness="0" Cursor="Hand" Click="Actualizar_Click"/>
+                <local:PeriodoMensual x:Name="Periodo" PeriodoCambiado="Periodo_Cambiado"/>
+            </WrapPanel>
+        </Border>
+        <TextBlock x:Name="TxtDisponible" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Tinta}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="TxtReserva" Foreground="#516681" Margin="0,8,0,18" TextWrapping="Wrap"/>
+        <Grid k:Disposicion.Apilar="670">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Tarjeta}" Background="#DEEBFF"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Sueldo (60%)" Foreground="#253F63"/><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtSueldo" Style="{StaticResource Monto}" Text="—"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+            <Border Grid.Column="2" Style="{StaticResource Tarjeta}" Background="#DEF6F1"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE8C7;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Gastos operativos (20%)" Foreground="#253F63" TextWrapping="Wrap"/>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtGastos" Style="{StaticResource Monto}" Text="—"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+            <Border Grid.Column="4" Style="{StaticResource Tarjeta}"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE9D2;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Reinversión (20%)" Foreground="#253F63"/><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtReinversion" Style="{StaticResource Monto}" Text="—"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+        </Grid>
+        <TextBlock x:Name="TxtEstado" Foreground="#516681" TextWrapping="Wrap" Margin="0,18,0,0"/>
+    </StackPanel>
+</UserControl>

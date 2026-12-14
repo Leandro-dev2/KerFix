@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
@@ -65,7 +65,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar clientes:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -343,7 +343,7 @@ namespace KerfixDesktop
 
                 await RecargarClientesAsync();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Cliente actualizado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -351,7 +351,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al actualizar el cliente:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -390,7 +390,7 @@ namespace KerfixDesktop
 
                 if (atenciones > 0)
                 {
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"No puedes eliminar a {cliente.Nombre} " +
                         $"porque tiene {atenciones} registro(s) asociado(s).\n\n" +
                         "Debes conservar el historial de atención. " +
@@ -403,7 +403,7 @@ namespace KerfixDesktop
                     return;
                 }
 
-                var confirmacion = MessageBox.Show(
+                var confirmacion = Avisos.Show(
                     $"¿Deseas eliminar al cliente {cliente.Nombre}?\n\n" +
                     $"ID: {cliente.Id}\n" +
                     $"Teléfono: {cliente.Telefono}\n\n" +
@@ -425,7 +425,7 @@ namespace KerfixDesktop
                     string detalle =
                         await respuesta.Content.ReadAsStringAsync();
 
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"No se pudo eliminar el cliente.\n\n" +
                         $"Código: {(int)respuesta.StatusCode}\n" +
                         detalle,
@@ -439,7 +439,7 @@ namespace KerfixDesktop
                 // Recargar desde PostgreSQL
                 await RecargarClientesAsync();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Cliente eliminado correctamente de la base de datos.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -447,7 +447,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al eliminar el cliente:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,

@@ -44,7 +44,8 @@ namespace KerFix.Controllers
         [HttpPost]
         public async Task<ActionResult<InventarioRepuesto>> CrearRepuesto(InventarioRepuesto repuesto)
         {
-            if (repuesto.Precio < 0 || repuesto.Cantidad < 0)
+            if (repuesto.Precio < 0 || repuesto.Cantidad < 0 ||
+                (repuesto.PrecioCompra.HasValue && decimal.Round(repuesto.PrecioCompra.Value, 2) != repuesto.PrecioCompra))
             {
                 return BadRequest("El precio y la cantidad no pueden ser negativos");
             }
@@ -71,7 +72,8 @@ namespace KerFix.Controllers
                 return NotFound("Repuesto no encontrado");
             }
 
-            if (datos.Precio < 0 || datos.Cantidad < 0)
+            if (datos.Precio < 0 || datos.Cantidad < 0 ||
+                (datos.PrecioCompra.HasValue && decimal.Round(datos.PrecioCompra.Value, 2) != datos.PrecioCompra))
             {
                 return BadRequest("El precio y la cantidad no pueden ser negativos");
             }
@@ -80,6 +82,7 @@ namespace KerFix.Controllers
             repuesto.Especificacion = datos.Especificacion;
             repuesto.Capacidad = datos.Capacidad;
             repuesto.Precio = datos.Precio;
+            repuesto.PrecioCompra = datos.PrecioCompra ?? repuesto.PrecioCompra;
             repuesto.Cantidad = datos.Cantidad;
 
             await _context.SaveChangesAsync();

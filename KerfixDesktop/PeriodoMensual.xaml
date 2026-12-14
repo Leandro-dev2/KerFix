@@ -1,0 +1,14 @@
+<UserControl x:Class="KerfixDesktop.PeriodoMensual"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <WrapPanel>
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="Mes" Foreground="#516681" Margin="0,0,0,6"/>
+            <ComboBox x:Name="CmbMes" Width="150" Height="36" SelectionChanged="Cambio"/>
+        </StackPanel>
+        <StackPanel>
+            <TextBlock Text="Año" Foreground="#516681" Margin="0,0,0,6"/>
+            <ComboBox x:Name="CmbAnio" Width="95" Height="36" SelectionChanged="Cambio"/>
+        </StackPanel>
+    </WrapPanel>
+</UserControl>

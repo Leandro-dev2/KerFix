@@ -1,18 +1,18 @@
-﻿<Window x:Class="KerfixDesktop.EditarClienteWindow"
+<Window x:Class="KerfixDesktop.EditarClienteWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Editar cliente - KerFix Manager"
         Width="450"
-        Height="420"
+        SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="#F1F5F9"
+        Background="{StaticResource Lienzo}"
         FontFamily="Segoe UI">
 
     <Border Background="White"
-            Margin="20"
+            Margin="14"
             Padding="25"
-            CornerRadius="12"
+            CornerRadius="16"
             BorderBrush="#DEE5EF"
             BorderThickness="1">
 
@@ -29,7 +29,7 @@
             <TextBlock Text="Nombre"
                        FontSize="14"
                        FontWeight="SemiBold"
-                       Foreground="#253650"
+                       Foreground="#253F63"
                        Margin="0,0,0,8"/>
 
             <TextBox x:Name="TxtNombre"
@@ -43,7 +43,7 @@
             <TextBlock Text="Teléfono"
                        FontSize="14"
                        FontWeight="SemiBold"
-                       Foreground="#253650"
+                       Foreground="#253F63"
                        Margin="0,0,0,8"/>
 
             <TextBox x:Name="TxtTelefono"
@@ -65,7 +65,7 @@
                         Content="Cancelar"
                         Height="43"
                         Background="#E2E8F0"
-                        Foreground="#253650"
+                        Foreground="#253F63"
                         BorderThickness="0"
                         Cursor="Hand"
                         Click="Cancelar_Click"/>
@@ -73,7 +73,7 @@
                 <Button Grid.Column="2"
                         Content="Guardar cambios"
                         Height="43"
-                        Background="#0866CC"
+                        Background="{StaticResource Azul}"
                         Foreground="White"
                         FontWeight="SemiBold"
                         BorderThickness="0"

@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -60,7 +60,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar el inventario:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -91,6 +91,7 @@ namespace KerfixDesktop
                     Capacidad = item.Capacidad ?? "",
                     Cantidad = item.Cantidad,
                     Precio = item.Precio,
+                    PrecioCompra = item.PrecioCompra,
                     Categoria = ObtenerCategoria(
                         item.TipoRepuesto ?? "")
                 });
@@ -255,7 +256,7 @@ namespace KerfixDesktop
             try { await RecargarInventarioAsync(); }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudo actualizar el inventario.\n{ex.Message}",
+                Avisos.Show($"No se pudo actualizar el inventario.\n{ex.Message}",
                     "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -296,7 +297,7 @@ namespace KerfixDesktop
                 return;
             }
 
-            var confirmacion = MessageBox.Show(
+            var confirmacion = Avisos.Show(
                 $"¿Deseas eliminar el repuesto?\n\n" +
                 $"ID: {repuesto.Id}\n" +
                 $"Tipo: {repuesto.TipoRepuesto}\n" +
@@ -319,7 +320,7 @@ namespace KerfixDesktop
 
                 await RecargarInventarioAsync();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Repuesto eliminado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -327,7 +328,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudo eliminar el repuesto:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -350,5 +351,6 @@ namespace KerfixDesktop
         public string Categoria { get; set; } = "";
         public int Cantidad { get; set; }
         public decimal Precio { get; set; }
+        public decimal? PrecioCompra { get; set; }
     }
 }

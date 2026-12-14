@@ -14,14 +14,14 @@ public class VentasController(KerFixDbContext context) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Obtener()
     {
-        return Ok(await context.Ventas.AsNoTracking()
+        return Ok(await context.Ventas.AsNoTracking().Include(v => v.Devolucion)
             .OrderByDescending(v => v.Fecha).ThenByDescending(v => v.Id).ToListAsync());
     }
 
     [HttpGet("solicitud/{solicitudId:guid}")]
     public async Task<IActionResult> ObtenerSolicitud(Guid solicitudId)
     {
-        var venta = await context.Ventas.AsNoTracking()
+        var venta = await context.Ventas.AsNoTracking().Include(v => v.Devolucion)
             .SingleOrDefaultAsync(v => v.SolicitudId == solicitudId);
         return venta == null ? NotFound() : Ok(venta);
     }
@@ -59,6 +59,7 @@ public class VentasController(KerFixDbContext context) : ControllerBase
                 venta.ProductoVentaId = producto.Id;
                 venta.Articulo = producto.Nombre;
                 venta.PrecioUnitario = producto.Precio;
+                venta.PrecioCompraUnitario = producto.PrecioCompra;
             }
             else
             {
@@ -73,9 +74,14 @@ public class VentasController(KerFixDbContext context) : ControllerBase
                 venta.InventarioRepuestoId = repuesto.Id;
                 venta.Articulo = $"{repuesto.TipoRepuesto} {repuesto.Especificacion} {repuesto.Capacidad}".Trim();
                 venta.PrecioUnitario = repuesto.Precio;
+                venta.PrecioCompraUnitario = repuesto.PrecioCompra;
             }
 
             venta.Total = venta.PrecioUnitario * datos.Cantidad;
+            if (venta.PrecioCompraUnitario == null)
+                return Conflict("Completa el precio de compra en Inventario antes de vender este artículo.");
+            if (venta.MontoReponer > 9999999999999999.99m)
+                return BadRequest("El monto a reponer supera el máximo permitido.");
             if (venta.Total > 9999999999999999.99m)
                 return BadRequest("El total de la venta supera el máximo permitido.");
 
@@ -102,6 +108,30 @@ public class VentasController(KerFixDbContext context) : ControllerBase
             return Conflict("Esta solicitud ya pertenece a otra venta.");
         return Ok(venta);
     }
+
+    [HttpPut("{id:int}/costo")]
+    public async Task<IActionResult> CompletarCosto(int id, CompletarCostoRequest datos)
+    {
+        if (datos.PrecioCompraUnitario == null ||
+            decimal.Round(datos.PrecioCompraUnitario.Value, 2) != datos.PrecioCompraUnitario)
+            return BadRequest("Ingresa el costo histórico real con hasta dos decimales.");
+        var venta = await context.Ventas.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id);
+        if (venta == null)
+            return NotFound("Venta no encontrada.");
+        if (venta.Cantidad * datos.PrecioCompraUnitario > 9999999999999999.99m)
+            return BadRequest("El monto a reponer supera el máximo permitido.");
+        int modificados = await context.Ventas.Where(v => v.Id == id && v.PrecioCompraUnitario == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(v => v.PrecioCompraUnitario, datos.PrecioCompraUnitario));
+        if (modificados == 0 && await context.Ventas.AnyAsync(v => v.Id == id && v.PrecioCompraUnitario != datos.PrecioCompraUnitario))
+            return Conflict("El costo histórico ya fue registrado y se conserva como parte de la venta.");
+        return NoContent();
+    }
+}
+
+public class CompletarCostoRequest
+{
+    [Required, Range(typeof(decimal), "0", "999999999.99", ParseLimitsInInvariantCulture = true)]
+    public decimal? PrecioCompraUnitario { get; set; }
 }
 
 public class RegistrarVentaRequest

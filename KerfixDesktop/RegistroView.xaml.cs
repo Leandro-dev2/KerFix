@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -63,7 +63,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar los registros:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -272,7 +272,6 @@ namespace KerfixDesktop
                 TxtDetalleModelo.Text = "-";
                 TxtDetalleSerie.Text = "-";
                 TxtDetalleDiagnostico.Text = "-";
-                TxtDetalleEstado.Text = "-";
 
                 ListaActualizaciones.ItemsSource = null;
                 TxtSinActualizaciones.Visibility = Visibility.Visible;
@@ -290,7 +289,6 @@ namespace KerfixDesktop
             TxtDetalleModelo.Text = registro.Modelo;
             TxtDetalleSerie.Text = registro.Serie;
             TxtDetalleDiagnostico.Text = registro.DiagnosticoCliente;
-            TxtDetalleEstado.Text = registro.Estado;
 
             var recientes = registro.Actualizaciones
                 .OrderByDescending(a => a.Fecha)
@@ -463,7 +461,7 @@ namespace KerfixDesktop
                 if (string.IsNullOrWhiteSpace(tipo.Text) ||
                     string.IsNullOrWhiteSpace(diagnostico.Text))
                 {
-                    MessageBox.Show(
+                    Avisos.Show(
                         "Completa el tipo de equipo y el diagnóstico.",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -498,7 +496,7 @@ namespace KerfixDesktop
 
                     await RecargarRegistrosAsync();
 
-                    MessageBox.Show(
+                    Avisos.Show(
                         "Registro actualizado correctamente.",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -506,7 +504,7 @@ namespace KerfixDesktop
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"No se pudo actualizar el registro:\n{ex.Message}",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -545,7 +543,7 @@ namespace KerfixDesktop
                 return;
             }
 
-            var confirmacion = MessageBox.Show(
+            var confirmacion = Avisos.Show(
                 $"¿Deseas eliminar el registro N.º {registro.Id}?\n\n" +
                 $"Cliente: {registro.Cliente}\n" +
                 $"Equipo: {registro.Tipo} {registro.Marca} {registro.Modelo}\n\n" +
@@ -566,7 +564,7 @@ namespace KerfixDesktop
 
                 await RecargarRegistrosAsync();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Registro eliminado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -574,7 +572,7 @@ namespace KerfixDesktop
             }
             catch (HttpRequestException ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al eliminar el registro:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -582,7 +580,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error inesperado:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,

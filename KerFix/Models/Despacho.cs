@@ -12,5 +12,9 @@ namespace KerFix.Models
         public string? ObsRecom { get; set; }
 
         public decimal ValorTotal { get; set; }
+        public string DescuentoTipo { get; set; } = "Ninguno";
+        public decimal DescuentoValor { get; set; }
+        public decimal DescuentoMonto { get; set; }
+        public string? MotivoDescuento { get; set; }
     }
 }

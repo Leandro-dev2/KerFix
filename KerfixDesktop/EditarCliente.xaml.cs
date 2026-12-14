@@ -1,4 +1,4 @@
-﻿
+
 using System.Windows;
 
 namespace KerfixDesktop
@@ -40,7 +40,7 @@ namespace KerfixDesktop
             // Validar nombre
             if (string.IsNullOrWhiteSpace(nombre))
             {
-                MessageBox.Show(
+                Avisos.Show(
                     "Ingresa el nombre del cliente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -52,7 +52,7 @@ namespace KerfixDesktop
             // Validar teléfono
             if (string.IsNullOrWhiteSpace(telefono))
             {
-                MessageBox.Show(
+                Avisos.Show(
                     "Ingresa el teléfono del cliente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,

@@ -48,6 +48,7 @@ public partial class ProductosVentaView : UserControl
         TxtDescripcion.Clear();
         TxtStock.Text = "0";
         TxtPrecio.Clear();
+        TxtPrecioCompra.Clear();
         TxtEstado.Text = "";
     }
 
@@ -61,6 +62,7 @@ public partial class ProductosVentaView : UserControl
         TxtDescripcion.Text = producto.Descripcion;
         TxtStock.Text = producto.Cantidad.ToString();
         TxtPrecio.Text = producto.Precio.ToString("0.##", Chile);
+        TxtPrecioCompra.Text = producto.PrecioCompra?.ToString("0.##", Chile) ?? "";
         TxtEstado.Text = "";
     }
 
@@ -71,9 +73,11 @@ public partial class ProductosVentaView : UserControl
         if (string.IsNullOrWhiteSpace(TxtNombre.Text) ||
             !int.TryParse(TxtStock.Text, out int cantidad) || cantidad < 0 ||
             !decimal.TryParse(TxtPrecio.Text, NumberStyles.Number, Chile, out decimal precio) ||
-            precio < 0 || precio > 999999999.99m || decimal.Round(precio, 2) != precio)
+            precio < 0 || precio > 999999999.99m || decimal.Round(precio, 2) != precio ||
+            !decimal.TryParse(TxtPrecioCompra.Text, NumberStyles.Number, Chile, out decimal compra) ||
+            compra < 0 || compra > 999999999.99m || decimal.Round(compra, 2) != compra)
         {
-            TxtEstado.Text = "Ingresa un nombre, cantidad entera desde cero y precio válido con hasta dos decimales.";
+            TxtEstado.Text = "Ingresa un nombre, cantidad entera desde cero y precios de compra y venta válidos con hasta dos decimales.";
             return;
         }
         _guardando = true;
@@ -83,7 +87,7 @@ public partial class ProductosVentaView : UserControl
             await _api.GuardarProductoAsync(new ProductoVenta
             {
                 Id = _idEdicion, Nombre = TxtNombre.Text.Trim(), Descripcion = TxtDescripcion.Text.Trim(),
-                Cantidad = cantidad, Precio = precio
+                Cantidad = cantidad, Precio = precio, PrecioCompra = compra
             });
             Nuevo_Click(this, new RoutedEventArgs());
             TxtEstado.Text = "Producto guardado.";
@@ -104,7 +108,7 @@ public partial class ProductosVentaView : UserControl
     {
         if (_guardando || sender is not Button { Tag: ProductoVenta producto })
             return;
-        if (MessageBox.Show($"¿Eliminar {producto.Nombre} de los productos disponibles para venta?",
+        if (Avisos.Show($"¿Eliminar {producto.Nombre} de los productos disponibles para venta?",
             "Eliminar producto", MessageBoxButton.YesNo, MessageBoxImage.Warning,
             MessageBoxResult.No) != MessageBoxResult.Yes)
             return;

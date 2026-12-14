@@ -12,6 +12,8 @@ namespace KerFix.Models
         public string Capacidad { get; set; } = string.Empty;
 
         public decimal Precio { get; set; }
+        [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0", "999999999.99", ParseLimitsInInvariantCulture = true)]
+        public decimal? PrecioCompra { get; set; }
 
         public int Cantidad { get; set; }
     }

@@ -1,4 +1,5 @@
-﻿<UserControl x:Class="KerfixDesktop.NuevoRegistroView"
+<UserControl xmlns:k="clr-namespace:KerfixDesktop"
+             x:Class="KerfixDesktop.NuevoRegistroView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,7 +7,7 @@
              mc:Ignorable="d"
              d:DesignWidth="1050"
              d:DesignHeight="720"
-             Background="#F1F5F9"
+             Background="{StaticResource Lienzo}"
              FontFamily="Segoe UI">
 
     <UserControl.Resources>
@@ -14,11 +15,11 @@
         <Style x:Key="Etiqueta" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#253650"/>
+            <Setter Property="Foreground" Value="#253F63"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
-        <Style x:Key="Campo" TargetType="TextBox">
+        <Style x:Key="Campo" TargetType="TextBox" BasedOn="{StaticResource Entrada}">
             <Setter Property="Height" Value="43"/>
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontSize" Value="14"/>
@@ -28,7 +29,7 @@
                     Value="Center"/>
         </Style>
 
-        <Style x:Key="Lista" TargetType="ComboBox">
+        <Style x:Key="Lista" TargetType="ComboBox" BasedOn="{StaticResource Selector}">
             <Setter Property="Height" Value="43"/>
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="FontSize" Value="14"/>
@@ -61,18 +62,18 @@
                 <TextBlock Text="Nuevo registro"
                            FontSize="29"
                            FontWeight="Bold"
-                           Foreground="#122244"/>
+                           Foreground="{StaticResource Tinta}"/>
 
                 <TextBlock Text="Ingreso de equipos al servicio técnico"
                            FontSize="15"
-                           Foreground="#64748B"
+                           Foreground="#516681"
                            Margin="0,5,0,0"/>
             </StackPanel>
 
             <!-- FORMULARIO PRINCIPAL -->
             <Border Grid.Row="1"
                     Background="White"
-                    CornerRadius="12"
+                    CornerRadius="16"
                     BorderBrush="#DCE4F0"
                     BorderThickness="1"
                     Padding="26"
@@ -88,7 +89,7 @@
                                Foreground="#142443"
                                Margin="0,0,0,18"/>
 
-                    <StackPanel Orientation="Horizontal"
+                    <WrapPanel
                                 Margin="0,0,0,24">
 
                         <RadioButton x:Name="RbNuevoCliente"
@@ -104,7 +105,7 @@
                                      Style="{StaticResource BotonModo}"
                                      Checked="ModoCliente_Checked"/>
 
-                    </StackPanel>
+                    </WrapPanel>
 
                     <!-- ========================= -->
                     <!-- NUEVO CLIENTE -->
@@ -143,7 +144,7 @@
                                   Margin="0,0,0,18"/>
 
                         <TextBlock x:Name="TxtTelefonoExistente"
-                                   Foreground="#64748B"
+                                   Foreground="#516681"
                                    FontSize="13"
                                    Margin="0,0,0,18"/>
 
@@ -189,7 +190,7 @@
 
                         </ComboBox>
 
-                        <Grid Margin="0,0,0,18">
+                        <Grid k:Disposicion.Apilar="450" Margin="0,0,0,18">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="18"/>
@@ -213,9 +214,9 @@
 
                                 <TextBox x:Name="TxtModelo"
                                          Style="{StaticResource Campo}"/>
-                    
+
                             </StackPanel>
-                            
+
                         </Grid>
                         <TextBlock Text="Número de serie"
            Style="{StaticResource Etiqueta}"/>
@@ -253,7 +254,7 @@
                     <TextBlock Text="Estado inicial"
                                Style="{StaticResource Etiqueta}"/>
 
-                    <StackPanel Orientation="Horizontal"
+                    <WrapPanel
                                 Margin="0,5,0,28">
 
                         <RadioButton x:Name="RbRevisar"
@@ -268,21 +269,21 @@
                                      IsChecked="True"
                                      FontSize="14"/>
 
-                    </StackPanel>
+                    </WrapPanel>
 
                     <Border Height="1"
                             Background="#E2E8F0"
                             Margin="0,0,0,22"/>
 
                     <!-- BOTONES -->
-                    <StackPanel Orientation="Horizontal"
+                    <WrapPanel
                                 HorizontalAlignment="Right">
 
                         <Button Content="Cancelar"
                                 Width="145"
                                 Height="44"
                                 Background="#E2E8F0"
-                                Foreground="#253650"
+                                Foreground="#253F63"
                                 BorderThickness="0"
                                 Cursor="Hand"
                                 Margin="0,0,12,0"
@@ -291,14 +292,14 @@
                         <Button Content="Guardar registro"
                                 Width="170"
                                 Height="44"
-                                Background="#0866CC"
+                                Background="{StaticResource Azul}"
                                 Foreground="White"
                                 FontWeight="SemiBold"
                                 BorderThickness="0"
                                 Cursor="Hand"
                                 Click="Guardar_Click"/>
 
-                    </StackPanel>
+                    </WrapPanel>
 
                 </StackPanel>
             </Border>

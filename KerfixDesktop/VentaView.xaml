@@ -1,18 +1,14 @@
-<UserControl x:Class="KerfixDesktop.VentaView"
+<UserControl xmlns:k="clr-namespace:KerfixDesktop"
+             x:Class="KerfixDesktop.VentaView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="#F1F5F9" FontFamily="Segoe UI">
+             xmlns:local="clr-namespace:KerfixDesktop"
+             Background="{StaticResource Lienzo}" FontFamily="Segoe UI">
     <UserControl.Resources>
-        <Style x:Key="Tarjeta" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="BorderBrush" Value="#DCE4F0"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="18"/>
-        </Style>
-        <Style TargetType="Button">
+        <Style x:Key="Tarjeta" TargetType="Border" BasedOn="{StaticResource Superficie}"/>
+        <Style TargetType="Button" BasedOn="{StaticResource Accion}">
             <Setter Property="Height" Value="39"/>
-            <Setter Property="Background" Value="#0866CC"/>
+            <Setter Property="Background" Value="{StaticResource Azul}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -36,14 +32,51 @@
     <Grid Margin="24,20,24,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,22">
-            <TextBlock Text="Venta" FontSize="29" FontWeight="Bold" Foreground="#122244"/>
+        <WrapPanel Margin="0,0,0,14">
+          <StackPanel Margin="0,0,35,4">
+            <TextBlock Text="Venta" FontSize="29" FontWeight="Bold" Foreground="{StaticResource Tinta}"/>
             <TextBlock Text="Productos y repuestos disponibles" FontSize="15"
-                       Foreground="#64748B" Margin="0,4,0,0"/>
-        </StackPanel>
-        <Grid Grid.Row="1">
+                       Foreground="#516681" Margin="0,4,0,0"/>
+            <TextBlock Text="Indicadores ajustados por devoluciones del mes" Foreground="#516681" Margin="0,8,0,0"/>
+            </StackPanel>
+          <local:PeriodoMensual x:Name="PeriodoVentas" Margin="0,6,0,0" PeriodoCambiado="PeriodoVentas_Cambiado"/>
+        </WrapPanel>
+        <Grid k:Disposicion.Apilar="670" Grid.Row="1" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Tarjeta}" Background="#DEEBFF"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE7BF;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Ventas brutas" Foreground="#253F63"/><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtVentasBrutas" Text="—" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Tinta}"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+            <Border Grid.Column="2" Style="{StaticResource Tarjeta}"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Monto a reponer" Foreground="#253F63"/><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtMontoReponer" Text="—" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Tinta}"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+            <Border Grid.Column="4" Style="{StaticResource Tarjeta}" Background="#DEF6F1"><DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE9D2;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                <TextBlock Text="Ganancias" Foreground="#253F63"/><Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="TxtGanancias" Text="—" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Tinta}"/></Viewbox>
+            </StackPanel>
+                </DockPanel></Border>
+        </Grid>
+        <k:PanelDoble x:Name="Secciones" Grid.Row="2" Lista="Artículos e historial" Ficha="Operación">
+        <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.5*" MinWidth="300"/>
                 <ColumnDefinition Width="16"/>
@@ -60,26 +93,56 @@
                     <DockPanel Margin="0,0,0,12">
                         <Button x:Name="BtnActualizar" DockPanel.Dock="Right" Content="Actualizar"
                                 Width="100" Margin="12,0,0,0" Click="Actualizar_Click"/>
-                        <TextBox x:Name="TxtBuscar" Padding="10,8" BorderBrush="#CBD5E1"
+                        <TextBox AutomationProperties.HelpText="Buscar productos o repuestos" x:Name="TxtBuscar" Padding="10,8" BorderBrush="#CBD5E1"
                                  ToolTip="Buscar productos o repuestos" TextChanged="Buscar_Cambiado"/>
                     </DockPanel>
                     <DataGrid x:Name="TablaArticulos" Grid.Row="1"
                               SelectionChanged="Articulo_Seleccionado">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Artículo" Binding="{Binding Nombre}" Width="*" MinWidth="120"/>
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="80"/>
-                            <DataGridTextColumn Header="Stock" Binding="{Binding Cantidad}" Width="55"/>
-                            <DataGridTextColumn Header="Precio" Binding="{Binding PrecioTexto}" Width="90"/>
+                            <DataGridTextColumn Header="Artículo" Binding="{Binding Nombre}" Width="*" MinWidth="155"/>
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="80" MinWidth="80"/>
+                            <DataGridTextColumn Header="Stock" Binding="{Binding Cantidad}" Width="55" MinWidth="55"/>
+                            <DataGridTextColumn Header="Precio" Binding="{Binding PrecioTexto}" Width="90" MinWidth="90"/>
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock Grid.Row="2" Text="Historial de ventas" FontSize="18" FontWeight="SemiBold"
-                               Foreground="#122244" Margin="0,20,0,12"/>
-                    <DataGrid x:Name="TablaHistorial" Grid.Row="3">
+                               Foreground="{StaticResource Tinta}" Margin="0,20,0,12"/>
+                    <DataGrid MinColumnWidth="50" ScrollViewer.HorizontalScrollBarVisibility="Auto" x:Name="TablaHistorial" Grid.Row="3">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Fecha" Binding="{Binding FechaTexto}" Width="125" SortMemberPath="Fecha"/>
-                            <DataGridTextColumn Header="Artículo" Binding="{Binding Articulo}" Width="*" MinWidth="90"/>
-                            <DataGridTextColumn Header="Cant." Binding="{Binding Cantidad}" Width="50"/>
-                            <DataGridTextColumn Header="Total" Binding="{Binding TotalTexto}" Width="90" SortMemberPath="Total"/>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding FechaTexto}" Width="125" MinWidth="125" SortMemberPath="Fecha"/>
+                            <DataGridTextColumn Header="Artículo" Binding="{Binding Articulo}" Width="*" MinWidth="145"/>
+                            <DataGridTextColumn Header="Cant." Binding="{Binding Cantidad}" Width="50" MinWidth="50"/>
+                            <DataGridTextColumn Header="Total venta" Binding="{Binding TotalTexto}" Width="90" MinWidth="90" SortMemberPath="Total"/>
+                            <DataGridTextColumn Header="Monto a reponer" Binding="{Binding MontoReponerTexto}" Width="120" MinWidth="120" SortMemberPath="MontoReponer"/>
+                            <DataGridTextColumn Header="Ganancia" Binding="{Binding GananciaTexto}" Width="100" MinWidth="100" SortMemberPath="Ganancia"/>
+                            <DataGridTemplateColumn Header="Costo" Width="120" MinWidth="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Completar costo" Tag="{Binding}" Height="30" Padding="6,0" Margin="4,0"
+                                                FontSize="12" Click="CompletarCosto_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CostoPendiente}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Devolución" Width="116" MinWidth="116">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding AccionDevolucion}" Tag="{Binding}"
+                                                Height="30" Padding="6,0" Margin="4,0"
+                                                FontSize="12" Click="Devolucion_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
@@ -87,21 +150,60 @@
             <Border Grid.Column="2" Style="{StaticResource Tarjeta}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <TextBlock Text="Registrar venta" FontSize="21" FontWeight="Bold"
-                                   Foreground="#122244" Margin="0,0,0,20"/>
-                        <TextBlock x:Name="TxtArticulo" Text="Selecciona un artículo de la lista"
-                                   FontSize="16" FontWeight="SemiBold" Foreground="#122244" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="TxtDisponible" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,20"/>
-                        <TextBlock Text="Cantidad vendida" Foreground="#64748B"/>
-                        <TextBox x:Name="TxtCantidad" Text="1" Padding="10,8" FontSize="16"
-                                 BorderBrush="#CBD5E1" Margin="0,6,0,18" TextChanged="Cantidad_Cambiada"/>
-                        <TextBlock x:Name="TxtTotal" Text="Total $0" FontSize="24" FontWeight="Bold"
-                                   Foreground="#0866CC" Margin="0,0,0,20" TextWrapping="Wrap"/>
-                        <Button x:Name="BtnVender" Content="Guardar venta" IsEnabled="False" Click="Vender_Click"/>
-                        <TextBlock x:Name="TxtEstado" Foreground="#64748B" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                        <StackPanel x:Name="PanelRegistrarVenta">
+                            <TextBlock Text="Registrar venta" FontSize="21" FontWeight="Bold"
+                                       Foreground="{StaticResource Tinta}" Margin="0,0,0,20"/>
+                            <TextBlock x:Name="TxtArticulo" Text="Selecciona un artículo de la lista"
+                                       FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Tinta}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TxtDisponible" Foreground="#516681" TextWrapping="Wrap" Margin="0,8,0,20"/>
+                            <TextBlock Text="Cantidad vendida" Foreground="#516681"/>
+                            <TextBox x:Name="TxtCantidad" Text="1" Padding="10,8" FontSize="16"
+                                     BorderBrush="#CBD5E1" Margin="0,6,0,18" TextChanged="Cantidad_Cambiada"/>
+                            <TextBlock x:Name="TxtTotal" Text="Total $0" FontSize="24" FontWeight="Bold"
+                                       Foreground="{StaticResource Azul}" Margin="0,0,0,20" TextWrapping="Wrap"/>
+                            <Button x:Name="BtnVender" Content="Guardar venta" IsEnabled="False" Click="Vender_Click"/>
+                            <TextBlock x:Name="TxtEstado" Foreground="#516681" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelCosto" Visibility="Collapsed">
+                            <TextBlock Text="Costo histórico de venta" FontSize="21" FontWeight="Bold" Foreground="{StaticResource Tinta}" Margin="0,0,0,20"/>
+                            <TextBlock x:Name="TxtVentaCosto" Foreground="{StaticResource Tinta}" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                            <TextBlock Text="Precio de compra real por unidad (CLP)" Foreground="#516681" TextWrapping="Wrap"/>
+                            <TextBox x:Name="TxtCostoHistorico" Padding="10,8" Margin="0,6,0,18" BorderBrush="#CBD5E1"/>
+                            <Button x:Name="BtnGuardarCosto" Content="Guardar costo histórico" Click="GuardarCosto_Click"/>
+                            <Button x:Name="BtnCancelarCosto" Content="Cancelar" Background="#DEEBFF" Foreground="{StaticResource Azul}" Margin="0,10,0,0" Click="CancelarCosto_Click"/>
+                            <TextBlock x:Name="TxtEstadoCosto" Text="Ingresa el costo documentado de esta venta. El valor queda guardado en su registro histórico."
+                                       Foreground="#516681" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelDevolucion" Visibility="Collapsed">
+                            <TextBlock Text="Devolución de venta" FontSize="21" FontWeight="Bold"
+                                       Foreground="{StaticResource Tinta}" Margin="0,0,0,20"/>
+                            <TextBlock x:Name="TxtVentaDevolucion" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Tinta}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TxtResumenDevolucion" Foreground="#516681"
+                                       TextWrapping="Wrap" Margin="0,8,0,18"/>
+                            <TextBlock Text="Motivo" Foreground="#516681"/>
+                            <TextBox x:Name="TxtMotivoDevolucion" MaxLength="1000" Height="85"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     Padding="10,8" BorderBrush="#CBD5E1" Margin="0,6,0,18"/>
+                            <TextBlock Text="¿Entregó el producto?" Foreground="#516681"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,18">
+                                <RadioButton x:Name="RadioEntregoSi" Content="Sí" GroupName="EntregaDevolucion" Margin="0,0,25,0"/>
+                                <RadioButton x:Name="RadioEntregoNo" Content="No" GroupName="EntregaDevolucion"/>
+                            </StackPanel>
+                            <TextBlock Text="Monto devuelto (CLP)" Foreground="#516681"/>
+                            <TextBox x:Name="TxtMontoDevolucion" Padding="10,8" FontSize="16"
+                                     BorderBrush="#CBD5E1" Margin="0,6,0,18"/>
+                            <Button x:Name="BtnGuardarDevolucion" Content="Guardar devolución"
+                                    Click="GuardarDevolucion_Click"/>
+                            <Button x:Name="BtnCancelarDevolucion" Content="Cancelar" Background="#DEEBFF"
+                                    Foreground="{StaticResource Azul}" Margin="0,10,0,0" Click="CancelarDevolucion_Click"/>
+                            <TextBlock x:Name="TxtEstadoDevolucion" Foreground="#516681"
+                                       TextWrapping="Wrap" Margin="0,14,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
         </Grid>
+        </k:PanelDoble>
     </Grid>
 </UserControl>

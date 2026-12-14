@@ -14,5 +14,6 @@ namespace KerFix.Models
         public int Cantidad { get; set; }
 
         public decimal Valor { get; set; }
+        public string? Descripcion { get; set; }
     }
 }

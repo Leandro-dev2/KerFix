@@ -16,6 +16,8 @@ namespace KerfixDesktop.Models
         public decimal Total { get; private init; }
         public int CantidadDespachos { get; private init; }
         public int CantidadVentas { get; private init; }
+        public int CantidadDevoluciones { get; private init; }
+        public int CostosPendientes { get; private init; }
         public List<IngresoDiario> Dias { get; private init; } = new();
 
         public static ResumenIngresos Calcular(
@@ -41,22 +43,34 @@ namespace KerfixDesktop.Models
                 .ToList();
             var porDia = seleccionados.GroupBy(d => d.FechaTermino.Date)
                 .ToDictionary(g => g.Key, g => g.ToList());
-            var ventasSeleccionadas = (ventas ?? Enumerable.Empty<Venta>())
+            var todasLasVentas = (ventas ?? Enumerable.Empty<Venta>()).ToList();
+            var ventasSeleccionadas = todasLasVentas
                 .Where(v => v.Fecha >= inicio && v.Fecha < fin).ToList();
             var ventasPorDia = ventasSeleccionadas.GroupBy(v => v.Fecha.Date)
+                .ToDictionary(g => g.Key, g => g.ToList());
+            var ventasDevueltas = todasLasVentas.Where(v => v.Devolucion != null && v.Devolucion.Fecha >= inicio && v.Devolucion.Fecha < fin).ToList();
+            var devoluciones = todasLasVentas.Select(v => v.Devolucion).OfType<DevolucionVenta>()
+                .Where(d => d.Fecha >= inicio && d.Fecha < fin).ToList();
+            var devolucionesPorDia = devoluciones.GroupBy(d => d.Fecha.Date)
                 .ToDictionary(g => g.Key, g => g.ToList());
             var dias = new List<IngresoDiario>();
             for (DateTime dia = inicio; dia < fin; dia = dia.AddDays(1))
             {
                 porDia.TryGetValue(dia, out var movimientos);
                 ventasPorDia.TryGetValue(dia, out var ventasDia);
+                devolucionesPorDia.TryGetValue(dia, out var devolucionesDia);
+                var ajustesDia = ventasDevueltas.Where(v => v.Devolucion!.Fecha.Date == dia).ToList();
+                int pendientes = (ventasDia ?? new List<Venta>()).Concat(ajustesDia).DistinctBy(v => v.Id).Count(v => v.PrecioCompraUnitario == null);
+                decimal devuelto = devolucionesDia?.Sum(d => d.MontoDevuelto) ?? 0;
                 dias.Add(new IngresoDiario
                 {
                     Fecha = dia,
                     CantidadDespachos = movimientos?.Count ?? 0,
                     CantidadVentas = ventasDia?.Count ?? 0,
+                    MontoDevuelto = devuelto,
+                    CostosPendientes = pendientes,
                     Total = (movimientos?.Sum(d => d.ValorTotal) ?? 0) +
-                        (ventasDia?.Sum(v => v.Total) ?? 0)
+                        (ventasDia?.Sum(v => v.Ganancia ?? 0) ?? 0) + ajustesDia.Sum(v => v.ImpactoDevolucion ?? 0)
                 });
             }
 
@@ -64,9 +78,12 @@ namespace KerfixDesktop.Models
             {
                 Inicio = inicio,
                 FinExclusivo = fin,
-                Total = seleccionados.Sum(d => d.ValorTotal) + ventasSeleccionadas.Sum(v => v.Total),
+                Total = seleccionados.Sum(d => d.ValorTotal) + ventasSeleccionadas.Sum(v => v.Ganancia ?? 0) +
+                    ventasDevueltas.Sum(v => v.ImpactoDevolucion ?? 0),
                 CantidadDespachos = seleccionados.Count,
                 CantidadVentas = ventasSeleccionadas.Count,
+                CantidadDevoluciones = devoluciones.Count,
+                CostosPendientes = ventasSeleccionadas.Concat(ventasDevueltas).DistinctBy(v => v.Id).Count(v => v.PrecioCompraUnitario == null),
                 Dias = dias
             };
         }
@@ -77,8 +94,11 @@ namespace KerfixDesktop.Models
         public DateTime Fecha { get; init; }
         public int CantidadDespachos { get; init; }
         public int CantidadVentas { get; init; }
+        public decimal MontoDevuelto { get; init; }
+        public int CostosPendientes { get; init; }
         public decimal Total { get; init; }
         public string FechaTexto => Fecha.ToString("dddd dd/MM/yyyy", CultureInfo.GetCultureInfo("es-CL"));
-        public string TotalTexto => Total.ToString("C0", CultureInfo.GetCultureInfo("es-CL"));
+        public string TotalTexto => CostosPendientes > 0 ? "Pendiente" : Total.ToString("C0", CultureInfo.GetCultureInfo("es-CL"));
+        public string MontoDevueltoTexto => MontoDevuelto.ToString("C0", CultureInfo.GetCultureInfo("es-CL"));
     }
 }

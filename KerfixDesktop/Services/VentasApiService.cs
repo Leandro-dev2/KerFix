@@ -43,11 +43,36 @@ public class VentasApiService(HttpClient httpClient)
             ?? throw new InvalidOperationException("No se recibió la confirmación de venta.");
     }
 
+    public async Task<DevolucionVenta> RegistrarDevolucionAsync(int ventaId, RegistrarDevolucionRequest datos)
+    {
+        using var respuesta = await httpClient.PostAsJsonAsync($"api/ventas/{ventaId}/devolucion", datos);
+        if ((int)respuesta.StatusCode >= 400 && (int)respuesta.StatusCode < 500)
+            throw new VentaRechazadaException(await respuesta.Content.ReadAsStringAsync());
+
+        await VerificarAsync(respuesta);
+        return await respuesta.Content.ReadFromJsonAsync<DevolucionVenta>()
+            ?? throw new InvalidOperationException("No se recibió la confirmación de devolución.");
+    }
+
     private static async Task VerificarAsync(HttpResponseMessage respuesta)
     {
         if (!respuesta.IsSuccessStatusCode)
             throw new HttpRequestException(
                 $"HTTP {(int)respuesta.StatusCode}: {await respuesta.Content.ReadAsStringAsync()}");
+    }
+
+    public async Task CompletarCostoAsync(int id, decimal precioCompraUnitario)
+    {
+        using var respuesta = await httpClient.PutAsJsonAsync($"api/ventas/{id}/costo", new { PrecioCompraUnitario = precioCompraUnitario });
+        if ((int)respuesta.StatusCode >= 400 && (int)respuesta.StatusCode < 500)
+            throw new VentaRechazadaException(await respuesta.Content.ReadAsStringAsync());
+        await VerificarAsync(respuesta);
+    }
+
+    public async Task<ResumenFinanciero> ObtenerResumenAsync(int anio, int mes)
+    {
+        return await httpClient.GetFromJsonAsync<ResumenFinanciero>($"api/finanzas/mensual?anio={anio}&mes={mes}")
+            ?? throw new InvalidOperationException("No se recibió el resumen del mes.");
     }
 }
 

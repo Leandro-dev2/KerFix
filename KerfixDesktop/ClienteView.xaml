@@ -1,4 +1,5 @@
-﻿<UserControl x:Class="KerfixDesktop.ClientesView"
+<UserControl xmlns:k="clr-namespace:KerfixDesktop"
+             x:Class="KerfixDesktop.ClientesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,20 +7,14 @@
              mc:Ignorable="d"
              d:DesignWidth="1050"
              d:DesignHeight="700"
-             Background="#F1F5F9"
+             Background="{StaticResource Lienzo}"
              FontFamily="Segoe UI">
 
     <UserControl.Resources>
 
-        <Style x:Key="TarjetaCliente" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="BorderBrush" Value="#DCE4F0"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="20"/>
-        </Style>
+        <Style x:Key="TarjetaCliente" TargetType="Border" BasedOn="{StaticResource Superficie}"/>
 
-        <Style x:Key="BotonCliente" TargetType="Button">
+        <Style x:Key="BotonCliente" TargetType="Button" BasedOn="{StaticResource Accion}">
             <Setter Property="Height" Value="48"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
@@ -42,16 +37,16 @@
             <TextBlock Text="Clientes"
                        FontSize="29"
                        FontWeight="Bold"
-                       Foreground="#122244"/>
+                       Foreground="{StaticResource Tinta}"/>
 
             <TextBlock Text="Gestión de clientes registrados"
                        FontSize="15"
-                       Foreground="#64748B"
+                       Foreground="#516681"
                        Margin="0,4,0,0"/>
         </StackPanel>
 
         <!-- ESTADÍSTICAS Y NUEVO CLIENTE -->
-        <Grid Grid.Row="1" Margin="0,0,0,20">
+        <Grid k:Disposicion.Apilar="480" Grid.Row="1" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="16"/>
@@ -60,48 +55,60 @@
 
             <Border Grid.Column="0"
                     Style="{StaticResource TarjetaCliente}"
-                    Background="#E1ECFF">
-                <StackPanel>
+                    Background="White">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
                     <TextBlock Text="Total clientes"
                                FontSize="14"
-                               Foreground="#253650"/>
+                               Foreground="#253F63"/>
                     <TextBlock x:Name="TxtTotalClientes"
                                Text="0"
                                FontSize="31"
                                FontWeight="Bold"
-                               Foreground="#122244"
+                               Foreground="{StaticResource Tinta}"
                                Margin="0,5,0,0"/>
                 </StackPanel>
+                </DockPanel>
             </Border>
 
             <Border Grid.Column="2"
                     Style="{StaticResource TarjetaCliente}"
-                    Background="#E1ECFF">
-                <StackPanel>
+                    Background="White">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="12" Height="38" Width="38" Background="#ECF3FF">
+                        <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Azul}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
                     <TextBlock Text="Atenciones"
                                FontSize="14"
-                               Foreground="#253650"/>
+                               Foreground="#253F63"/>
                     <TextBlock x:Name="TxtTotalAtenciones"
                                Text="0"
                                FontSize="31"
                                FontWeight="Bold"
-                               Foreground="#122244"
+                               Foreground="{StaticResource Tinta}"
                                Margin="0,5,0,0"/>
                 </StackPanel>
+                </DockPanel>
             </Border>
 
 
         </Grid>
 
         <!-- BUSCADOR -->
-        <Grid Grid.Row="2" Margin="0,0,0,20">
+        <Grid k:Disposicion.Apilar="420" Grid.Row="2" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="15"/>
                 <ColumnDefinition Width="135"/>
             </Grid.ColumnDefinitions>
 
-            <TextBox x:Name="TxtBuscarCliente"
+            <TextBox AutomationProperties.HelpText="Buscar por nombre o teléfono" x:Name="TxtBuscarCliente"
                      Grid.Column="0"
                      Height="43"
                      Padding="12,10"
@@ -110,9 +117,9 @@
                      ToolTip="Buscar por nombre o teléfono"
                      TextChanged="TxtBuscarCliente_TextChanged"/>
 
-            <Button x:Name="BtnFiltroClientes"
+            <Button Foreground="{StaticResource Tinta}" x:Name="BtnFiltroClientes"
                     Grid.Column="2"
-                    Content="⚲  Filtrar"
+                    Content="Filtrar"
                     Height="43"
                     FontSize="14"
                     Background="White"
@@ -137,7 +144,7 @@
         </Grid>
 
         <!-- TABLA Y RESUMEN -->
-        <Grid Grid.Row="3">
+        <Grid k:Disposicion.Apilar="825" Grid.Row="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="16"/>
@@ -157,7 +164,7 @@
                     <TextBlock x:Name="TxtMostrandoClientes"
                                Text="Mostrando: 0 clientes"
                                FontSize="13"
-                               Foreground="#64748B"
+                               Foreground="#516681"
                                Margin="0,0,0,16"/>
 
                     <DataGrid x:Name="TablaClientes"
@@ -207,7 +214,7 @@
                                                     Width="35"
                                                     Height="30"
                                                     Margin="0,0,5,0"
-                                                    Foreground="#0866CC"
+                                                    Foreground="{StaticResource Azul}"
                                                     Background="#E8F1FF"
                                                     BorderThickness="0"
                                                     Tag="{Binding}"
@@ -217,7 +224,7 @@
                                             <Button Content="✕"
                                                     Width="35"
                                                     Height="30"
-                                                    Foreground="#DC3545"
+                                                    Foreground="#B62440"
                                                     Background="#FDECEF"
                                                     BorderThickness="0"
                                                     Tag="{Binding}"
@@ -244,13 +251,13 @@
                         <TextBlock Text="Resumen del cliente"
                                    FontSize="19"
                                    FontWeight="Bold"
-                                   Foreground="#122244"
+                                   Foreground="{StaticResource Tinta}"
                                    TextWrapping="Wrap"
                                    Margin="0,0,0,22"/>
 
                         <TextBlock Text="Nombre"
                                    FontWeight="SemiBold"
-                                   Foreground="#253650"/>
+                                   Foreground="#253F63"/>
 
                         <TextBlock x:Name="TxtDetalleNombre"
                                    Text="Selecciona un cliente"
@@ -260,7 +267,7 @@
 
                         <TextBlock Text="Teléfono"
                                    FontWeight="SemiBold"
-                                   Foreground="#253650"/>
+                                   Foreground="#253F63"/>
 
                         <TextBlock x:Name="TxtDetalleTelefono"
                                    Text="-"
@@ -269,7 +276,7 @@
 
                         <TextBlock Text="Atenciones"
                                    FontWeight="SemiBold"
-                                   Foreground="#253650"/>
+                                   Foreground="#253F63"/>
 
                         <TextBlock x:Name="TxtDetalleAtenciones"
                                    Text="-"
@@ -283,7 +290,7 @@
                         <TextBlock Text="Registros recientes"
                                    FontSize="17"
                                    FontWeight="Bold"
-                                   Foreground="#122244"
+                                   Foreground="{StaticResource Tinta}"
                                    Margin="0,0,0,14"/>
 
                         <ItemsControl x:Name="ListaRegistros">
@@ -299,17 +306,17 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Equipo}"
                                                        FontWeight="SemiBold"
-                                                       Foreground="#122244"
+                                                       Foreground="{StaticResource Tinta}"
                                                        TextWrapping="Wrap"/>
 
                                             <TextBlock Text="{Binding Fecha, StringFormat={}{0:dd/MM/yyyy}}"
                                                        FontSize="12"
-                                                       Foreground="#64748B"
+                                                       Foreground="#516681"
                                                        Margin="0,5,0,0"/>
 
                                             <TextBlock Text="{Binding Estado}"
                                                        FontSize="12"
-                                                       Foreground="#0866CC"
+                                                       Foreground="{StaticResource Azul}"
                                                        Margin="0,5,0,0"/>
                                         </StackPanel>
                                     </Border>
@@ -320,7 +327,7 @@
                         <TextBlock x:Name="TxtSinRegistros"
                                    Text="Sin registros recientes."
                                    FontSize="13"
-                                   Foreground="#64748B"
+                                   Foreground="#516681"
                                    Visibility="Collapsed"/>
                     </StackPanel>
                 </ScrollViewer>

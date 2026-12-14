@@ -1,4 +1,5 @@
-﻿<UserControl x:Class="KerfixDesktop.FormularioRepuestoView"
+<UserControl xmlns:k="clr-namespace:KerfixDesktop"
+             x:Class="KerfixDesktop.FormularioRepuestoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,12 +7,12 @@
              mc:Ignorable="d"
              d:DesignWidth="950"
              d:DesignHeight="700"
-             Background="#F1F5F9"
+             Background="{StaticResource Lienzo}"
              FontFamily="Segoe UI">
 
     <UserControl.Resources>
 
-        <Style x:Key="CampoTexto" TargetType="TextBox">
+        <Style x:Key="CampoTexto" TargetType="TextBox" BasedOn="{StaticResource Entrada}">
             <Setter Property="Height" Value="44"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Padding" Value="12,8"/>
@@ -25,30 +26,18 @@
         <Style x:Key="Etiqueta" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#253650"/>
+            <Setter Property="Foreground" Value="#253F63"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
-        <Style x:Key="BotonFormulario" TargetType="Button">
+        <Style x:Key="BotonFormulario" TargetType="Button" BasedOn="{StaticResource Accion}">
             <Setter Property="Height" Value="44"/>
             <Setter Property="MinWidth" Value="140"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="8"
-                                Padding="16,0">
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+
         </Style>
 
     </UserControl.Resources>
@@ -76,7 +65,7 @@
                 <TextBlock
                     Text="Ingresa los datos del componente"
                     FontSize="15"
-                    Foreground="#64748B"
+                    Foreground="#516681"
                     Margin="0,5,0,0"/>
 
             </StackPanel>
@@ -84,7 +73,7 @@
             <!-- TARJETA DEL FORMULARIO -->
             <Border Grid.Row="1"
                     Background="White"
-                    CornerRadius="12"
+                    CornerRadius="16"
                     BorderBrush="#DEE5EF"
                     BorderThickness="1"
                     Padding="28"
@@ -128,7 +117,7 @@
                              Margin="0,0,0,22"/>
 
                     <!-- CAPACIDAD Y CANTIDAD -->
-                    <Grid Margin="0,0,0,22">
+                    <Grid k:Disposicion.Apilar="450" Margin="0,0,0,22">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="20"/>
@@ -159,6 +148,9 @@
                         </StackPanel>
                     </Grid>
 
+                    <TextBlock Text="Precio de compra (CLP, para ventas)" Style="{StaticResource Etiqueta}"/>
+                    <TextBox x:Name="TxtPrecioCompra" Style="{StaticResource CampoTexto}" Margin="0,0,0,22"
+                             ToolTip="Completar antes de vender el repuesto. Vacío si el costo está pendiente."/>
                     <!-- PRECIO -->
                     <TextBlock Text="Precio (CLP)"
                                Style="{StaticResource Etiqueta}"/>
@@ -174,24 +166,24 @@
                             Margin="0,0,0,24"/>
 
                     <!-- BOTONES -->
-                    <StackPanel Orientation="Horizontal"
+                    <WrapPanel
                                 HorizontalAlignment="Right">
 
                         <Button Content="Cancelar"
                                 Style="{StaticResource BotonFormulario}"
                                 Background="#E2E8F0"
-                                Foreground="#253650"
+                                Foreground="#253F63"
                                 Margin="0,0,12,0"
                                 Click="Cancelar_Click"/>
 
                         <Button x:Name="BtnGuardar"
                                 Content="Guardar repuesto"
                                 Style="{StaticResource BotonFormulario}"
-                                Background="#0866CC"
+                                Background="{StaticResource Azul}"
                                 Foreground="White"
                                 Click="Guardar_Click"/>
 
-                    </StackPanel>
+                    </WrapPanel>
 
                 </StackPanel>
             </Border>

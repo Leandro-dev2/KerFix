@@ -1,9 +1,9 @@
-﻿<Application x:Class="KerfixDesktop.App"
+<Application x:Class="KerfixDesktop.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:KerfixDesktop"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <ResourceDictionary Source="Tema.xaml"/>
     </Application.Resources>
 </Application>

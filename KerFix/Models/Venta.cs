@@ -23,6 +23,16 @@ public class Venta
     public int Cantidad { get; set; }
     [Column("precio_unitario", TypeName = "numeric(18,2)")]
     public decimal PrecioUnitario { get; set; }
+    [Column("precio_compra_unitario", TypeName = "numeric(18,2)")]
+    public decimal? PrecioCompraUnitario { get; set; }
     [Column("total", TypeName = "numeric(18,2)")]
     public decimal Total { get; set; }
+    public DevolucionVenta? Devolucion { get; set; }
+    [NotMapped]
+    public decimal? MontoReponer => PrecioCompraUnitario * Cantidad;
+    [NotMapped]
+    public decimal? Ganancia => Total - MontoReponer;
+    [NotMapped]
+    public decimal? ImpactoDevolucion => Devolucion == null ? 0 :
+        (Devolucion.ProductoEntregado ? MontoReponer : 0) - Devolucion.MontoDevuelto;
 }

@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,6 +36,7 @@ namespace KerfixDesktop
             TxtCapacidad.Clear();
             TxtCantidad.Clear();
             TxtPrecio.Clear();
+            TxtPrecioCompra.Clear();
         }
 
         // ========================================
@@ -89,6 +90,7 @@ namespace KerfixDesktop
             TxtCapacidad.Text = repuesto.Capacidad;
             TxtCantidad.Text = repuesto.Cantidad.ToString();
             TxtPrecio.Text = repuesto.Precio.ToString("0.##");
+            TxtPrecioCompra.Text = repuesto.PrecioCompra?.ToString("0.##") ?? "";
         }
 
         // ========================================
@@ -163,7 +165,19 @@ namespace KerfixDesktop
                 return;
             }
 
-            // Datos para la interfaz y futura API
+            decimal? compra = null;
+            if (!string.IsNullOrWhiteSpace(TxtPrecioCompra.Text))
+            {
+                if (!decimal.TryParse(TxtPrecioCompra.Text, out decimal costo) || costo < 0 ||
+                    costo > 999999999.99m || decimal.Round(costo, 2) != costo)
+                {
+                    MostrarAviso("Ingresa un precio de compra válido con hasta dos decimales.");
+                    return;
+                }
+                compra = costo;
+            }
+
+            // Datos para guardar el inventario
             var datos = new DatosRepuestoEventArgs
             {
                 Id = idRepuesto,
@@ -172,7 +186,8 @@ namespace KerfixDesktop
                 Especificacion = especificacion,
                 Capacidad = capacidad,
                 Cantidad = cantidad,
-                Precio = precio
+                Precio = precio,
+                PrecioCompra = compra
             };
 
             Guardado?.Invoke(this, datos);
@@ -180,7 +195,7 @@ namespace KerfixDesktop
 
         private void MostrarAviso(string mensaje)
         {
-            MessageBox.Show(
+            Avisos.Show(
                 mensaje,
                 "KerFix Manager",
                 MessageBoxButton.OK,
@@ -200,5 +215,6 @@ namespace KerfixDesktop
 
         public int Cantidad { get; set; }
         public decimal Precio { get; set; }
+        public decimal? PrecioCompra { get; set; }
     }
 }

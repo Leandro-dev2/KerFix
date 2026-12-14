@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Linq;
 using System.Net.Http;
@@ -20,7 +20,7 @@ namespace KerfixDesktop
         private readonly InventarioApiService _inventarioApiService;
 
         private readonly Brush colorSeleccionado =
-            new SolidColorBrush(Color.FromRgb(40, 103, 189));
+            new SolidColorBrush(Color.FromRgb(20, 89, 223));
 
         private bool _guardandoRepuesto = false;
         private bool _guardandoRegistro = false;
@@ -28,6 +28,7 @@ namespace KerfixDesktop
         public MainWindow()
         {
             InitializeComponent();
+            PrepararPanel();
 
             _httpClient = new HttpClient
             {
@@ -80,14 +81,15 @@ namespace KerfixDesktop
                         Especificacion = datos.Especificacion,
                         Capacidad = datos.Capacidad,
                         Cantidad = datos.Cantidad,
-                        Precio = datos.Precio
+                        Precio = datos.Precio,
+                        PrecioCompra = datos.PrecioCompra
                     };
 
                     if (datos.EsEdicion)
                     {
                         if (!datos.Id.HasValue)
                         {
-                            MessageBox.Show(
+                            Avisos.Show(
                                 "No se encontró el ID del repuesto.",
                                 "KerFix Manager",
                                 MessageBoxButton.OK,
@@ -100,7 +102,7 @@ namespace KerfixDesktop
                                 datos.Id.Value,
                                 repuesto);
 
-                        MessageBox.Show(
+                        Avisos.Show(
                             "Repuesto actualizado correctamente.",
                             "KerFix Manager",
                             MessageBoxButton.OK,
@@ -111,7 +113,7 @@ namespace KerfixDesktop
                         await _inventarioApiService
                             .CrearRepuestoAsync(repuesto);
 
-                        MessageBox.Show(
+                        Avisos.Show(
                             "Repuesto guardado correctamente.",
                             "KerFix Manager",
                             MessageBoxButton.OK,
@@ -122,7 +124,7 @@ namespace KerfixDesktop
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"Error al guardar el repuesto:\n{ex.Message}",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -160,7 +162,7 @@ namespace KerfixDesktop
                     if (string.IsNullOrWhiteSpace(datos.Tipo) ||
                         string.IsNullOrWhiteSpace(datos.Diagnostico))
                     {
-                        MessageBox.Show(
+                        Avisos.Show(
                             "Completa los datos del equipo y el diagnóstico.",
                             "KerFix Manager",
                             MessageBoxButton.OK,
@@ -188,7 +190,7 @@ namespace KerfixDesktop
                     {
                         if (datos.IdCliente is not int idExistente)
                         {
-                            MessageBox.Show(
+                            Avisos.Show(
                                 "Selecciona un cliente válido.");
                             return;
                         }
@@ -211,7 +213,7 @@ namespace KerfixDesktop
                         await _registroApiService
                             .CrearRegistroAsync(registro);
 
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"Registro N.º {registroCreado.Id} creado correctamente.",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -221,7 +223,7 @@ namespace KerfixDesktop
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    Avisos.Show(
                         $"Error al guardar el registro:\n{ex.Message}",
                         "KerFix Manager",
                         MessageBoxButton.OK,
@@ -248,7 +250,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar el panel principal:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -305,24 +307,22 @@ namespace KerfixDesktop
                 .ToList();
 
             TablaRegistros.ItemsSource = historial;
+            Filtrar();
+            MostrarActividad(registros);
 
-            TxtInicioPendientes.Text = registros
-                .Count(r => r.Estado == "Pendiente")
-                .ToString();
+            Contar(TxtInicioPendientes, registros
+                .Count(r => r.Estado == "Pendiente"));
 
-            TxtInicioEnReparacion.Text = registros
+            Contar(TxtInicioEnReparacion, registros
                 .Count(r =>
                     r.Estado == "En revision" ||
-                    r.Estado == "En revisión")
-                .ToString();
+                    r.Estado == "En revisión"));
 
-            TxtInicioFinalizados.Text = registros
-                .Count(r => r.Estado == "Completado")
-                .ToString();
+            Contar(TxtInicioFinalizados, registros
+                .Count(r => r.Estado == "Completado"));
 
-            TxtInicioRepuestos.Text = inventario
-                .Sum(r => r.Cantidad)
-                .ToString();
+            Contar(TxtInicioRepuestos, inventario
+                .Sum(r => r.Cantidad));
         }
 
         // ========================================
@@ -413,7 +413,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar el historial:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -440,7 +440,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudieron actualizar los clientes:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -472,7 +472,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudieron actualizar los registros:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -517,7 +517,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudieron cargar los despachos:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -549,7 +549,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudo actualizar el inventario:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -603,7 +603,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudieron actualizar los servicios:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -631,7 +631,7 @@ namespace KerfixDesktop
             try { await PanelVenta.RecargarAsync(); }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudieron cargar los productos y ventas.\n{ex.Message}",
+                Avisos.Show($"No se pudieron cargar los productos y ventas.\n{ex.Message}",
                     "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

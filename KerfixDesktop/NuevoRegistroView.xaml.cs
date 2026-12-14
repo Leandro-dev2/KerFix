@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -101,7 +101,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar clientes:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -214,7 +214,7 @@ namespace KerfixDesktop
                 if (versionActual != _versionCargaEquipos)
                     return;
 
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudieron obtener los equipos:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -481,7 +481,7 @@ namespace KerfixDesktop
 
         private void Aviso(string mensaje)
         {
-            MessageBox.Show(
+            Avisos.Show(
                 mensaje,
                 "KerFix Manager",
                 MessageBoxButton.OK,

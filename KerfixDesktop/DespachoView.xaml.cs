@@ -1,7 +1,8 @@
-﻿
+
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -65,6 +66,7 @@ namespace KerfixDesktop
 
             TablaDespachos.ItemsSource = vistaDespachos;
             TablaDetalles.ItemsSource = detallesEdicion;
+            detallesEdicion.CollectionChanged += DetallesCambiados;
 
             CmbServicios.DisplayMemberPath = "Nombre";
             CmbComponentes.DisplayMemberPath = "Nombre";
@@ -91,7 +93,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al cargar despachos:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -215,6 +217,10 @@ namespace KerfixDesktop
                         FechaTermino = despachoApi?.FechaTermino,
                         Observaciones = despachoApi?.ObsRecom ?? "",
                         EstadoRegistro = registro.Estado,
+                        DescuentoTipo = despachoApi?.DescuentoTipo ?? "Ninguno",
+                        DescuentoValor = despachoApi?.DescuentoValor ?? 0,
+                        DescuentoMonto = despachoApi?.DescuentoMonto ?? 0,
+                        MotivoDescuento = despachoApi?.MotivoDescuento,
 
                         ValorTotalGuardado =
                             despachoApi?.ValorTotal ?? 0
@@ -226,6 +232,7 @@ namespace KerfixDesktop
                         {
                             bool esComponente =
                                 detalle.InventarioRepuestoId.HasValue;
+                            bool personalizado = !esComponente && !detalle.ServicioId.HasValue;
 
                             int idCatalogo = esComponente
                                 ? detalle.InventarioRepuestoId!.Value
@@ -243,14 +250,14 @@ namespace KerfixDesktop
 
                             item.Detalles.Add(new DetalleDespachoDemo
                             {
-                                Tipo = esComponente
+                                Tipo = personalizado ? "Personalizado" : esComponente
                                     ? "Componente"
                                     : "Servicio",
 
                                 CatalogoId = idCatalogo,
 
-                                Descripcion = catalogo?.Nombre
-                                    ?? $"Elemento #{idCatalogo}",
+                                Descripcion = personalizado ? detalle.Descripcion ?? "Cargo personalizado"
+                                    : catalogo?.Nombre ?? $"Elemento #{idCatalogo}",
 
                                 Cantidad = detalle.Cantidad,
                                 ValorUnitario = unitario
@@ -473,7 +480,12 @@ namespace KerfixDesktop
                     : null;
 
             TxtTotalDetalle.Text =
-                "Total: " + Precio(despachoActual.Total);
+                despachoActual.DescuentoMonto > 0
+                    ? $"Subtotal: {Precio(despachoActual.Total + despachoActual.DescuentoMonto)}\n" +
+                      $"Descuento: -{Precio(despachoActual.DescuentoMonto)}" +
+                      (string.IsNullOrWhiteSpace(despachoActual.MotivoDescuento) ? "" : $" · {despachoActual.MotivoDescuento}") +
+                      $"\nTotal: {Precio(despachoActual.Total)}"
+                    : "Total: " + Precio(despachoActual.Total);
 
             BtnPrepararEditar.Content =
                 despachoActual.Preparado
@@ -527,6 +539,16 @@ namespace KerfixDesktop
 
             TxtCantidadServicio.Text = "1";
             TxtCantidadComponente.Text = "1";
+            TxtConceptoPersonalizado.Clear();
+            TxtMontoPersonalizado.Clear();
+            CmbDescuento.SelectedIndex = despachoActual.DescuentoTipo switch
+            {
+                "Monto" => 1,
+                "Porcentaje" => 2,
+                _ => 0
+            };
+            TxtDescuento.Text = despachoActual.DescuentoValor.ToString("0.##", CulturaChile);
+            TxtMotivoDescuento.Text = despachoActual.MotivoDescuento ?? "";
 
             ActualizarTotal();
 
@@ -556,6 +578,28 @@ namespace KerfixDesktop
                 CmbComponentes.SelectedItem as CatalogoDespachoDemo,
                 TxtCantidadComponente.Text,
                 "Componente");
+        }
+
+        private void AgregarCargoPersonalizado_Click(object sender, RoutedEventArgs e)
+        {
+            string descripcion = TxtConceptoPersonalizado.Text.Trim();
+            if (string.IsNullOrWhiteSpace(descripcion) || descripcion.Length > 200 ||
+                !decimal.TryParse(TxtMontoPersonalizado.Text, NumberStyles.Number, CulturaChile, out decimal monto) ||
+                monto < 0 || monto > 9999999999999999.99m || decimal.Round(monto, 2) != monto)
+            {
+                Aviso("Ingresa la descripción del trabajo adicional y un monto válido con hasta dos decimales.");
+                return;
+            }
+            detallesEdicion.Add(new DetalleDespachoDemo
+            {
+                Tipo = "Personalizado",
+                Descripcion = descripcion,
+                Cantidad = 1,
+                ValorUnitario = monto
+            });
+            TxtConceptoPersonalizado.Clear();
+            TxtMontoPersonalizado.Clear();
+            ActualizarTotal();
         }
 
         private void AgregarDetalle(
@@ -649,13 +693,77 @@ namespace KerfixDesktop
 
         private void ActualizarTotal()
         {
-            TxtTotalFormulario.Text =
-                Precio(detallesEdicion.Sum(d => d.Subtotal));
+            if (TxtTotalFormulario == null || TxtSubtotalFormulario == null)
+                return;
+            if (detallesEdicion.Any(d => !d.PrecioValido))
+            {
+                TxtSubtotalFormulario.Text = "Revisa los precios unitarios.";
+                TxtDescuentoAplicado.Text = "";
+                TxtTotalFormulario.Text = "—";
+                return;
+            }
+            decimal subtotal = detallesEdicion.Sum(d => d.Subtotal);
+            if (subtotal > 9999999999999999.99m)
+            {
+                TxtSubtotalFormulario.Text = "El subtotal supera el máximo permitido.";
+                TxtDescuentoAplicado.Text = "";
+                TxtTotalFormulario.Text = "—";
+                return;
+            }
+            TxtSubtotalFormulario.Text = "Subtotal: " + Precio(subtotal);
+            bool valido = CalcularDescuento(subtotal, out _, out _, out decimal descuento);
+            TxtDescuentoAplicado.Text = valido ? "Descuento: -" + Precio(descuento) : "Revisa el descuento.";
+            TxtTotalFormulario.Text = valido ? Precio(subtotal - descuento) : "—";
         }
 
-        private static string Precio(decimal monto)
+        internal static string Precio(decimal monto)
         {
-            return "$" + monto.ToString("N0", CulturaChile);
+            return "$" + monto.ToString(monto == decimal.Truncate(monto) ? "N0" : "N2", CulturaChile);
+        }
+
+        private void DetallesCambiados(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null)
+                foreach (DetalleDespachoDemo detalle in e.OldItems)
+                    detalle.PropertyChanged -= PrecioCambiado;
+            if (e.NewItems != null)
+                foreach (DetalleDespachoDemo detalle in e.NewItems)
+                    detalle.PropertyChanged += PrecioCambiado;
+            ActualizarTotal();
+        }
+
+        private void PrecioCambiado(object? sender, PropertyChangedEventArgs e) => ActualizarTotal();
+
+        private void Descuento_Cambiado(object sender, SelectionChangedEventArgs e)
+        {
+            if (TxtDescuento == null || TxtMotivoDescuento == null)
+                return;
+            bool aplica = CmbDescuento.SelectedIndex > 0;
+            TxtDescuento.IsEnabled = aplica;
+            TxtMotivoDescuento.IsEnabled = aplica;
+            if (!aplica)
+                TxtDescuento.Text = "0";
+            ActualizarTotal();
+        }
+
+        private void Descuento_TextChanged(object sender, TextChangedEventArgs e) => ActualizarTotal();
+
+        private bool CalcularDescuento(decimal subtotal, out string tipo, out decimal valor, out decimal monto)
+        {
+            tipo = (CmbDescuento.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Ninguno";
+            valor = 0;
+            monto = 0;
+            if (subtotal > 9999999999999999.99m)
+                return false;
+            if (tipo == "Ninguno")
+                return true;
+            if (!decimal.TryParse(TxtDescuento.Text, NumberStyles.Number, CulturaChile, out valor) ||
+                valor < 0 || valor > 9999999999999999.99m || decimal.Round(valor, 2) != valor ||
+                (tipo == "Porcentaje" && valor > 100))
+                return false;
+            monto = tipo == "Porcentaje"
+                ? decimal.Round(subtotal * valor / 100, 2, MidpointRounding.AwayFromZero) : valor;
+            return monto <= subtotal;
         }
 
         // ========================================
@@ -684,6 +792,14 @@ namespace KerfixDesktop
                 return;
             }
 
+            if (detallesEdicion.Any(d => !d.PrecioValido) ||
+                !CalcularDescuento(detallesEdicion.Sum(d => d.Subtotal), out string descuentoTipo,
+                    out decimal descuentoValor, out _))
+            {
+                Aviso("Revisa los precios y el descuento. El descuento no puede superar el subtotal ni el cien por ciento.");
+                return;
+            }
+
             var detalles = detallesEdicion.Select(d =>
                 new DetalleDespachoRequest
                 {
@@ -695,10 +811,13 @@ namespace KerfixDesktop
                         ? d.CatalogoId
                         : null,
 
-                    Cantidad = d.Cantidad
+                    Cantidad = d.Cantidad,
+                    ValorUnitario = d.ValorUnitario,
+                    Descripcion = d.Tipo == "Personalizado" ? d.Descripcion : null
                 }).ToList();
 
             guardando = true;
+            IsEnabled = false;
 
             try
             {
@@ -712,6 +831,9 @@ namespace KerfixDesktop
                         new
                         {
                             ObsRecom = observaciones,
+                            DescuentoTipo = descuentoTipo,
+                            DescuentoValor = descuentoValor,
+                            MotivoDescuento = TxtMotivoDescuento.Text.Trim(),
                             Detalles = detalles
                         });
                 }
@@ -723,6 +845,9 @@ namespace KerfixDesktop
                         {
                             RegistroId = despachoActual.RegistroId,
                             ObsRecom = observaciones,
+                            DescuentoTipo = descuentoTipo,
+                            DescuentoValor = descuentoValor,
+                            MotivoDescuento = TxtMotivoDescuento.Text.Trim(),
                             Detalles = detalles
                         });
                 }
@@ -734,7 +859,7 @@ namespace KerfixDesktop
                         string error =
                             await respuesta.Content.ReadAsStringAsync();
 
-                        MessageBox.Show(
+                        Avisos.Show(
                             $"No se pudo guardar.\n\n" +
                             $"HTTP {(int)respuesta.StatusCode}\n{error}",
                             "KerFix Manager",
@@ -747,7 +872,7 @@ namespace KerfixDesktop
 
                 await RecargarDespachosAsync();
 
-                MessageBox.Show(
+                Avisos.Show(
                     "Despacho guardado correctamente.",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -755,7 +880,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"Error al guardar despacho:\n{ex.Message}",
                     "KerFix Manager",
                     MessageBoxButton.OK,
@@ -764,6 +889,7 @@ namespace KerfixDesktop
             finally
             {
                 guardando = false;
+                IsEnabled = true;
             }
         }
 
@@ -772,7 +898,7 @@ namespace KerfixDesktop
             if (guardando || despachoActual?.DespachoId is not int id)
                 return;
 
-            if (MessageBox.Show(
+            if (Avisos.Show(
                 $"¿Eliminar el despacho D-{id:0000} de {despachoActual.Cliente}?\n\n" +
                 "Se devolverán sus repuestos al inventario y el registro quedará disponible para preparar nuevamente.",
                 "Eliminar despacho", MessageBoxButton.YesNo,
@@ -791,12 +917,12 @@ namespace KerfixDesktop
                     throw new InvalidOperationException(await respuesta.Content.ReadAsStringAsync());
 
                 await RecargarDespachosAsync();
-                MessageBox.Show("Despacho eliminado y repuestos devueltos al inventario.",
+                Avisos.Show("Despacho eliminado y repuestos devueltos al inventario.",
                     "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudo completar la eliminación o actualizar la lista.\n{ex.Message}",
+                Avisos.Show($"No se pudo completar la eliminación o actualizar la lista.\n{ex.Message}",
                     "KerFix Manager", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
@@ -871,6 +997,7 @@ namespace KerfixDesktop
                 {
                     bool componente =
                         detalle.InventarioRepuestoId.HasValue;
+                    bool personalizado = !componente && !detalle.ServicioId.HasValue;
 
                     int catalogoId = componente
                         ? detalle.InventarioRepuestoId!.Value
@@ -888,10 +1015,10 @@ namespace KerfixDesktop
 
                     detallesPdf.Add(new DespachoPdfDetalle
                     {
-                        Descripcion = catalogo?.Nombre ??
-                            $"Elemento #{catalogoId}",
+                        Descripcion = personalizado ? detalle.Descripcion ?? "Cargo personalizado" :
+                            catalogo?.Nombre ?? $"Elemento #{catalogoId}",
 
-                        Tipo = componente
+                        Tipo = personalizado ? "Adicional" : componente
                             ? "Repuesto"
                             : "Servicio",
 
@@ -922,6 +1049,10 @@ namespace KerfixDesktop
                     Observaciones = despacho.ObsRecom ?? "",
 
                     Detalles = detallesPdf,
+                    DescuentoTipo = despacho.DescuentoTipo,
+                    DescuentoValor = despacho.DescuentoValor,
+                    DescuentoMonto = despacho.DescuentoMonto,
+                    MotivoDescuento = despacho.MotivoDescuento,
                     Total = despacho.ValorTotal
                 };
 
@@ -945,7 +1076,7 @@ namespace KerfixDesktop
                         datosPdf,
                         guardar.FileName));
 
-                MessageBox.Show(
+                Avisos.Show(
                     $"PDF generado correctamente.\n\n{guardar.FileName}",
                     "KerFix",
                     MessageBoxButton.OK,
@@ -953,7 +1084,7 @@ namespace KerfixDesktop
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                Avisos.Show(
                     $"No se pudo generar el PDF:\n\n{ex.Message}",
                     "KerFix",
                     MessageBoxButton.OK,
@@ -963,7 +1094,7 @@ namespace KerfixDesktop
 
         private void Aviso(string mensaje)
         {
-            MessageBox.Show(
+            Avisos.Show(
                 mensaje,
                 "KerFix",
                 MessageBoxButton.OK,
@@ -992,6 +1123,10 @@ namespace KerfixDesktop
         public string Observaciones { get; set; } = "";
 
         public decimal ValorTotalGuardado { get; set; }
+        public string DescuentoTipo { get; set; } = "Ninguno";
+        public decimal DescuentoValor { get; set; }
+        public decimal DescuentoMonto { get; set; }
+        public string? MotivoDescuento { get; set; }
 
         public List<DetalleDespachoDemo> Detalles { get; set; } = new();
 
@@ -1008,12 +1143,11 @@ namespace KerfixDesktop
 
         public string TotalTexto =>
             Preparado
-                ? "$" + Total.ToString(
-                    "N0", CultureInfo.GetCultureInfo("es-CL"))
+                ? DespachoView.Precio(Total)
                 : "—";
     }
 
-    public class DetalleDespachoDemo
+    public class DetalleDespachoDemo : INotifyPropertyChanged
     {
         public string Tipo { get; set; } = "";
         public int CatalogoId { get; set; }
@@ -1021,19 +1155,44 @@ namespace KerfixDesktop
         public string Descripcion { get; set; } = "";
 
         public int Cantidad { get; set; }
-        public decimal ValorUnitario { get; set; }
+        private decimal valorUnitario;
+        private string precioEditable = "0";
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public bool PrecioValido { get; private set; } = true;
+        public decimal ValorUnitario
+        {
+            get => valorUnitario;
+            set
+            {
+                valorUnitario = value;
+                precioEditable = value.ToString("0.############################", CultureInfo.GetCultureInfo("es-CL"));
+                PrecioValido = value >= 0 && value <= 9999999999999999.99m && decimal.Round(value, 2) == value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+            }
+        }
+        public string PrecioEditable
+        {
+            get => precioEditable;
+            set
+            {
+                precioEditable = value;
+                PrecioValido = decimal.TryParse(value, NumberStyles.Number, CultureInfo.GetCultureInfo("es-CL"),
+                    out decimal precio) && precio >= 0 && precio <= 9999999999999999.99m &&
+                    decimal.Round(precio, 2) == precio;
+                if (PrecioValido)
+                    valorUnitario = precio;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+            }
+        }
 
         public decimal Subtotal =>
             Cantidad * ValorUnitario;
 
-        public string SubtotalTexto =>
-            "$" + Subtotal.ToString(
-                "N0", CultureInfo.GetCultureInfo("es-CL"));
+        public string SubtotalTexto => PrecioValido ? DespachoView.Precio(Subtotal) : "—";
 
         public string ResumenPrecio =>
             $"{Tipo} · {Cantidad} × " +
-            "$" + ValorUnitario.ToString(
-                "N0", CultureInfo.GetCultureInfo("es-CL")) +
+            DespachoView.Precio(ValorUnitario) +
             " = " + SubtotalTexto;
     }
 
@@ -1061,6 +1220,10 @@ namespace KerfixDesktop
 
         public string? ObsRecom { get; set; }
         public decimal ValorTotal { get; set; }
+        public string DescuentoTipo { get; set; } = "Ninguno";
+        public decimal DescuentoValor { get; set; }
+        public decimal DescuentoMonto { get; set; }
+        public string? MotivoDescuento { get; set; }
 
         public List<DetalleDespachoApi> Detalles { get; set; } = new();
     }
@@ -1075,6 +1238,7 @@ namespace KerfixDesktop
 
         public int Cantidad { get; set; }
         public decimal Valor { get; set; }
+        public string? Descripcion { get; set; }
     }
 
     public class DetalleDespachoRequest
@@ -1082,6 +1246,8 @@ namespace KerfixDesktop
         public int? InventarioRepuestoId { get; set; }
         public int? ServicioId { get; set; }
         public int Cantidad { get; set; }
+        public decimal ValorUnitario { get; set; }
+        public string? Descripcion { get; set; }
     }
 
     public class ServicioDespachoApi

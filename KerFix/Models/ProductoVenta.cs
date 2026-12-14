@@ -22,6 +22,10 @@ public class ProductoVenta
     [Column("precio", TypeName = "numeric(18,2)")]
     public decimal Precio { get; set; }
 
+    [Required, Range(typeof(decimal), "0", "999999999.99", ParseLimitsInInvariantCulture = true)]
+    [Column("precio_compra", TypeName = "numeric(18,2)")]
+    public decimal? PrecioCompra { get; set; }
+
     [Column("activo")]
     public bool Activo { get; set; } = true;
 }
